@@ -16,6 +16,8 @@ export interface WatchIssue {
   readonly component: string;
   readonly line?: number;
   readonly creationDate: string;
+  readonly message: string;
+  readonly status: string;
 }
 
 export interface WatchSummary {
@@ -35,6 +37,8 @@ function compactIssue(issue: SonarIssue): WatchIssue {
     component: issue.component,
     ...(issue.line === undefined ? {} : { line: issue.line }),
     creationDate: issue.creationDate,
+    message: issue.message.slice(0, 200),
+    status: issue.status,
   };
 }
 
@@ -64,6 +68,8 @@ export function summarizeInputIssues(issues: readonly unknown[]): WatchSummary {
       component: (typeof issue.component === 'string' ? issue.component : '').slice(0, 512),
       ...(typeof issue.line === 'number' ? { line: issue.line } : {}),
       creationDate: (typeof issue.creationDate === 'string' ? issue.creationDate : '').slice(0, 40),
+      message: (typeof issue.message === 'string' ? issue.message : '').slice(0, 200),
+      status: (typeof issue.status === 'string' ? issue.status : 'OPEN').slice(0, 32),
     };
   });
   return {

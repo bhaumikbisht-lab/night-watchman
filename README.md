@@ -42,7 +42,7 @@ Omega handles orchestration, roles, checkpoints, resume, supervision, and loggin
 The main branch currently has 0 issues and a passing quality gate. Before a demo, we plan to add one small, genuine code smell on a separate branch so SonarQube reports a real issue. We will not fake issues or weaken the quality gate, and no issue is being seeded in this task.
 
 ## Status
-Watcher + Triager live on SonarQube Cloud. The watcher reads unresolved issues, gate status, and measures; the deterministic triager only queues its explicit safe-rule allowlist, with a three-fix cycle cap. Fixer/Tirion integration is not implemented yet.
+Fixer + Verifier: branch fixes with proof, PR on pass, never auto-merge. The workflow runs Tirion once per allowlisted issue on a deterministic branch, verifies diff, tests, and SonarQube gate, and opens a PR only after the gate passes. Failed checks roll back the branch; a pending gate stays pending and does not open a PR.
 
 ---
 Built with Tirion. Runs on Omega. Team PANTHERS, Night Shift hackathon.

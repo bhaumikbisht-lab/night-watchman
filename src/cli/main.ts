@@ -1,4 +1,8 @@
 import { runCycle, resumeCycle } from '../agents/workflow.js';
+import { fetchIssues } from '../lib/sonar.js';
+import { triageIssues } from '../agents/triager.js';
+import { fixIssue } from '../agents/fixer.js';
+import { verifyFix } from '../agents/verifier.js';
 import { promises as fs } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -12,6 +16,22 @@ async function main() {
     const inputPath = args[2];
     const input = JSON.parse(await fs.readFile(inputPath, 'utf8'));
     await runCycle(input);
+  } else if (args[0] === 'fix-one' && args[1] === '--issue' && args[2]) {
+    const issueKey = args[2];
+    const issue = (await fetchIssues()).find(candidate => candidate.key === issueKey);
+    if (!issue) throw new Error(`Issue ${issueKey} is not among the unresolved SonarQube issues fetched.`);
+    const triage = triageIssues([issue]);
+    if (triage.fixQueue.length === 0) {
+      console.log(`Refused: ${issueKey} is not an allowlisted code smell.`);
+      return;
+    }
+    const fix = await fixIssue(issue);
+    if (fix.status !== 'fixed') {
+      console.log(`${issueKey}: ${fix.status}${fix.reason ? ` (${fix.reason})` : ''}${fix.prUrl ? ` ${fix.prUrl}` : ''}`);
+      return;
+    }
+    const verification = await verifyFix(issue, fix);
+    console.log(`${issueKey}: ${verification.verdict}${verification.prUrl ? ` ${verification.prUrl}` : ''}${verification.reason ? ` (${verification.reason})` : ''}`);
   } else if (args[0] === 'watch') {
     const result = await runCycle({});
     if (result.status !== 'succeeded') throw new Error('Watch cycle failed; inspect the run log.');
@@ -37,6 +57,7 @@ async function main() {
     console.log('Usage:');
     console.log('  node dist/cli/main.js cycle --input <file.json>');
     console.log('  node dist/cli/main.js watch');
+    console.log('  node dist/cli/main.js fix-one --issue <key>');
     console.log('  node dist/cli/main.js resume');
   }
 }

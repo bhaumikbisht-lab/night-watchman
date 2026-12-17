@@ -11,6 +11,12 @@
 - Watcher uses SonarQube Cloud by default, reads unresolved issues plus the main-branch quality gate and measures, and records whether its source was Sonar or caller input.
 - Triager queues only the four explicit safe TypeScript code-smell rules; other issue types/rules require human review. At most three candidates enter a cycle's fix queue.
 
+## Fixer and Verifier
+- The Fixer uses `CommandSubagentRunner` to invoke Tirion headlessly with the prompt on stdin, `result-json` output, and `fail-on-ask`. It refuses a dirty tree, derives a stable `night-watchman/fix-…` branch, and checks for an existing PR before invoking Tirion.
+- An in-flight step may repeat after resume, so branch names and the existing-PR check are idempotency guards. Tirion runs once per issue per cycle; the workflow cap is three fixes.
+- The Verifier checks at most 120 changed lines and five files; tests, `.github/`, SonarQube configuration, and package configuration are protected. It runs typecheck and tests, pushes only the fix branch, polls the branch gate for up to five minutes, and creates a PR only on `OK`. Failures return to `main` and delete the local branch (and remote branch if pushed); a pending gate stays pending without a PR.
+- `LocalSandbox` is not OS confinement by itself. The practical guardrails are branch-only changes, allowlisting, verification, diff/file caps, timeout, and fail-on-ask; the sandbox's confinement report must not be described as a hard isolation boundary.
+
 ## Checkpoints/Resume
 - The runner awaits the checkpoint saver at every `workflow.checkpointed` event; the saver writes `runs/checkpoint.json.tmp` and renames it over `runs/checkpoint.json` on persistent disk.
 - Resume uses the checkpoint's stored input and completed-node outputs. Finished steps never repeat; the in-flight step may repeat after failure.

@@ -73,6 +73,7 @@ web_modules/
 dist/
 .omega/
 runs/*.log
+runs/evidence/
 reports/*.md
 !runs/.gitkeep
 !reports/.gitkeep

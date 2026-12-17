@@ -16,6 +16,9 @@ import { clearCheckpoint, loadCheckpoint, saveCheckpoint } from '../lib/checkpoi
 import { appendRunLog } from '../lib/run-log.js';
 import { summarizeInputIssues, watchSonar } from './watcher.js';
 import { MAX_FIXES_PER_CYCLE, SAFE_RULES, triageIssues, type TriageIssue } from './triager.js';
+import { fixIssue, type FixResult, type FixerOptions } from './fixer.js';
+import { verifyFix, type VerifierOptions, type VerifyResult } from './verifier.js';
+import type { SonarIssue } from '../lib/sonar.js';
 
 export { MAX_FIXES_PER_CYCLE, SAFE_RULES, triageIssues };
 export const RULE_ALLOWLIST = Object.keys(SAFE_RULES) as Array<keyof typeof SAFE_RULES>;
@@ -38,6 +41,8 @@ export interface CycleOptions {
   readonly checkpointFile?: string;
   readonly runLogFile?: string;
   readonly testCounters?: { watch?: number; triageFailures?: number };
+  readonly fixer?: FixerOptions;
+  readonly verifier?: VerifierOptions;
 }
 
 function asObject(value: JsonValue | undefined): JsonObject {
@@ -92,6 +97,71 @@ function createCycleWorkflow(options: CycleOptions) {
       return { watch, ...triageIssues(issues) } as unknown as JsonValue;
     },
   };
+  const fixTool: ToolDefinition<JsonObject, JsonValue> = {
+    name: 'night_watchman_fix',
+    description: 'Run one bounded Tirion Fixer attempt for each allowlisted issue.',
+    inputSchema: { type: 'object', additionalProperties: true },
+    annotations: { readOnly: false },
+    execute: async input => {
+      const data = asObject(input);
+      const watch = asObject(data.watch);
+      const candidates = Array.isArray(data.fixQueue) ? data.fixQueue as JsonObject[] : [];
+      const issues = Array.isArray(watch.issues) ? watch.issues as JsonObject[] : [];
+      const fixResults: FixResult[] = [];
+      for (const candidate of candidates) {
+        const issueKey = String(candidate.key ?? '');
+        const source = issues.find(issue => issue.key === issueKey);
+        if (!source) {
+          fixResults.push({ issueKey, status: 'skipped', reason: 'issue details unavailable' });
+          continue;
+        }
+        const result = await fixIssue(source as unknown as SonarIssue, {
+          ...options.fixer,
+          runLogFile: options.runLogFile ?? DEFAULT_RUN_LOG_FILE,
+        });
+        fixResults.push(result);
+      }
+      return { ...data, fixResults } as unknown as JsonValue;
+    },
+  };
+  const verifyTool: ToolDefinition<JsonObject, JsonValue> = {
+    name: 'night_watchman_verify',
+    description: 'Verify candidate fixes, publish passing branches, or roll back failures.',
+    inputSchema: { type: 'object', additionalProperties: true },
+    annotations: { readOnly: false },
+    execute: async input => {
+      const data = asObject(input);
+      const watch = asObject(data.watch);
+      const issues = Array.isArray(watch.issues) ? watch.issues as JsonObject[] : [];
+      const fixResults = Array.isArray(data.fixResults) ? data.fixResults as unknown as FixResult[] : [];
+      const outcomes: Array<Record<string, JsonValue>> = [];
+      for (const fix of fixResults) {
+        const source = issues.find(issue => issue.key === fix.issueKey);
+        if (fix.status === 'already-open' || fix.status === 'skipped' || !source) {
+          outcomes.push({
+            issueKey: fix.issueKey,
+            status: fix.status === 'already-open' ? 'already-open' : 'skipped',
+            ...(fix.prUrl ? { prUrl: fix.prUrl } : {}),
+            ...(fix.reason ? { reason: fix.reason } : {}),
+          });
+          continue;
+        }
+        const verification: VerifyResult = await verifyFix(source as unknown as SonarIssue, fix, {
+          ...options.verifier,
+          runLogFile: options.runLogFile ?? DEFAULT_RUN_LOG_FILE,
+        });
+        outcomes.push({
+          issueKey: fix.issueKey,
+          branch: fix.branch ?? '',
+          status: verification.verdict === 'pass' ? 'fixed' : verification.verdict === 'fail' ? 'rejected' : 'pending',
+          ...(verification.prUrl ? { prUrl: verification.prUrl } : {}),
+          ...(verification.reason ? { reason: verification.reason } : {}),
+          checks: verification.checks.map(check => ({ name: check.name, ok: check.ok, detail: check.detail })),
+        });
+      }
+      return { ...data, outcomes } as unknown as JsonValue;
+    },
+  };
   const reportTool: ToolDefinition<JsonObject, JsonValue> = {
     name: 'night_watchman_report',
     description: 'Create a deterministic compact cycle summary.',
@@ -102,11 +172,20 @@ function createCycleWorkflow(options: CycleOptions) {
       const fixQueue = Array.isArray(data.fixQueue) ? data.fixQueue as JsonObject[] : [];
       const needsHuman = Array.isArray(data.needsHuman) ? data.needsHuman as JsonObject[] : [];
       const watch = asObject(data.watch);
-      const issueIds = (items: JsonObject[]) => items.map(item => String(item.key ?? '')).join(', ');
+      const outcomes = Array.isArray(data.outcomes) ? data.outcomes as JsonObject[] : [];
+      const outcomeText = outcomes.map(outcome => {
+        const status = String(outcome.status ?? 'skipped');
+        const key = String(outcome.issueKey ?? 'unknown');
+        if (status === 'fixed') return `${key}: fixed + PR ${String(outcome.prUrl ?? 'pending URL')}`;
+        if (status === 'rejected') return `${key}: rejected (${String(outcome.reason ?? 'verification failed')})`;
+        if (status === 'already-open') return `${key}: already-open ${String(outcome.prUrl ?? '')}`;
+        if (status === 'pending') return `${key}: pending (${String(outcome.reason ?? 'quality gate pending')})`;
+        return `${key}: skipped (${String(outcome.reason ?? 'not attempted')})`;
+      }).join('; ');
       return {
         ...data,
         issueCount: watch.issueCount ?? fixQueue.length + needsHuman.length,
-        report: `Fixable (${fixQueue.length}): ${issueIds(fixQueue)}; Needs human (${needsHuman.length}): ${issueIds(needsHuman)}`,
+        report: `Fixable (${fixQueue.length}); Needs human (${needsHuman.length}); Outcomes: ${outcomeText || 'none'}`,
         fixCount: fixQueue.length,
         needsHumanCount: needsHuman.length,
       };
@@ -114,7 +193,7 @@ function createCycleWorkflow(options: CycleOptions) {
   };
 
   const tools = new ToolRegistry();
-  tools.register(watchTool).register(triageTool).register(reportTool);
+  tools.register(watchTool).register(triageTool).register(fixTool).register(verifyTool).register(reportTool);
   const runtime = new OmegaRuntime({ providers: new ProviderRegistry(), tools });
   const definition = defineWorkflow({
     id: 'night-watchman-cycle',
@@ -124,6 +203,8 @@ function createCycleWorkflow(options: CycleOptions) {
       inputStep('input'),
       toolStep('watch', watchTool),
       toolStep('triage', triageTool),
+      toolStep('fix', fixTool),
+      toolStep('verify', verifyTool),
       toolStep('report', reportTool),
       outputStep('output'),
     ],
