@@ -81,6 +81,11 @@ export function buildFixPrompt(issue: SonarIssue): string {
   ].join('\n');
 }
 
+function tirionArgs(options: FixerOptions): string[] {
+  const model = process.env.NIGHT_WATCHMAN_TIRION_MODEL || 'gpt-6-luna';
+  return [...(options.tirionArgs ?? DEFAULT_TIRION_ARGS), '--build-base-model', model];
+}
+
 function homeAndPath(options: FixerOptions): Record<string, string> {
   const env = { ...options.tirionEnv };
   if (process.env.HOME) env.HOME = process.env.HOME;
@@ -122,7 +127,7 @@ export async function fixIssue(issue: SonarIssue, options: FixerOptions = {}): P
       name: 'Night Watchman Fixer',
       runtime: 'shell',
       command: options.tirionCommand ?? 'tirion',
-      args: options.tirionArgs ?? DEFAULT_TIRION_ARGS,
+      args: tirionArgs(options),
       cwd: root,
       env,
       timeoutMs: options.timeoutMs ?? TIRION_TIMEOUT_MS,

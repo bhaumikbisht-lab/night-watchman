@@ -4,8 +4,14 @@ import { appendFile, readFile, writeFile } from 'node:fs/promises';
 let task = '';
 for await (const chunk of process.stdin) task += chunk.toString();
 const target = process.env.STUB_TIRION_FILE;
+const args = process.argv.slice(2);
+const modelFlag = args.indexOf('--build-base-model');
+const expectedModel = process.env.STUB_TIRION_EXPECTED_MODEL ?? 'gpt-6-luna';
 if (process.env.STUB_TIRION_COUNTER) await appendFile(process.env.STUB_TIRION_COUNTER, 'run\n');
-if (process.env.STUB_TIRION_MODE === 'fail') {
+if (modelFlag < 0 || args[modelFlag + 1] !== expectedModel) {
+  process.stderr.write(`STUB expected --build-base-model ${expectedModel}\n`);
+  process.exitCode = 2;
+} else if (process.env.STUB_TIRION_MODE === 'fail') {
   process.stderr.write('STUB intentional failure\n');
   process.exitCode = 1;
 } else {

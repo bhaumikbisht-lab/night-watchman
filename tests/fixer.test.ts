@@ -42,6 +42,7 @@ function stubEnv(root: string, mode = ''): Record<string, string> {
   return {
     STUB_TIRION_FILE: join(root, 'src/sample.ts'),
     STUB_TIRION_COUNTER: join(root, 'counter.txt'),
+    STUB_TIRION_EXPECTED_MODEL: process.env.NIGHT_WATCHMAN_TIRION_MODEL || 'gpt-6-luna',
     ...(mode ? { STUB_TIRION_MODE: mode } : {}),
   };
 }
@@ -74,6 +75,30 @@ test('fixer uses a deterministic branch, records evidence, and skips Tirion when
     assert.equal(second.prUrl, 'https://example.invalid/pr/7');
     assert.equal((await readFile(join(root, 'counter.txt'), 'utf8')).trim().split('\n').length, 1);
   } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('Fixer passes NIGHT_WATCHMAN_TIRION_MODEL to the Tirion build-base-model flag', async () => {
+  const root = await makeRepo();
+  const previousModel = process.env.NIGHT_WATCHMAN_TIRION_MODEL;
+  process.env.NIGHT_WATCHMAN_TIRION_MODEL = 'fixture-build-model';
+  const gh: GitHubOperations = {
+    async existingPrForBranch() { return undefined; },
+    async createPr() { throw new Error('unexpected PR creation from fixer'); },
+  };
+  try {
+    const result = await fixIssue(issue, {
+      repoRoot: root,
+      gh,
+      tirionCommand: process.execPath,
+      tirionArgs: [STUB],
+      tirionEnv: stubEnv(root),
+    });
+    assert.equal(result.status, 'fixed');
+  } finally {
+    if (previousModel === undefined) delete process.env.NIGHT_WATCHMAN_TIRION_MODEL;
+    else process.env.NIGHT_WATCHMAN_TIRION_MODEL = previousModel;
     await rm(root, { recursive: true, force: true });
   }
 });
