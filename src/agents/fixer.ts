@@ -7,6 +7,7 @@ import {
   createShellSubagentProfile,
 } from '@future-agi/omega-core';
 import { appendRunLog } from '../lib/run-log.js';
+import { sanitizeKey } from '../lib/safe-key.js';
 import {
   FIX_BRANCH_PREFIX_FOR_GUARD,
   githubOperations,
@@ -49,12 +50,11 @@ const DEFAULT_TIRION_ARGS = [
 const TIRION_TIMEOUT_MS = 15 * 60 * 1000;
 
 function safeIssuePath(key: string): string {
-  const safe = key.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
-  return safe.slice(0, 80) || 'unknown-issue';
+  return sanitizeKey(key, 80) || 'unknown-issue';
 }
 
 export function branchNameFor(issue: Pick<SonarIssue, 'key'>): string {
-  const safeKey = issue.key.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 12).replace(/-+$/g, '');
+  const safeKey = sanitizeKey(issue.key, 12);
   if (!safeKey) throw new Error('Issue key cannot produce a safe branch name.');
   return `${FIX_BRANCH_PREFIX_FOR_GUARD}${safeKey}`;
 }

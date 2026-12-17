@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { appendRunLog } from '../lib/run-log.js';
+import { sanitizeKey } from '../lib/safe-key.js';
 import { fetchGateStatus, SONAR_DEFAULTS, type SonarGateStatus, type SonarIssue } from '../lib/sonar.js';
 import {
   githubOperations,
@@ -60,7 +61,7 @@ function protectedPaths(files: readonly string[]): string[] {
 }
 
 function inMemoryIssueKey(key: string): string {
-  return key.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'unknown-issue';
+  return sanitizeKey(key, 80) || 'unknown-issue';
 }
 
 function issueFile(issue: SonarIssue): string {

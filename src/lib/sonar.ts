@@ -50,8 +50,10 @@ function stringValue(value: unknown): string {
 }
 
 function resolvedOptions(options: SonarOptions = {}) {
+  let baseUrl = options.baseUrl ?? process.env.SONAR_BASE_URL ?? DEFAULT_BASE_URL;
+  while (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
   return {
-    baseUrl: (options.baseUrl ?? process.env.SONAR_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, ''),
+    baseUrl,
     projectKey: options.projectKey ?? process.env.SONAR_PROJECT_KEY ?? DEFAULT_PROJECT_KEY,
     organization: options.organization ?? process.env.SONAR_ORGANIZATION ?? DEFAULT_ORGANIZATION,
     token: options.token ?? process.env.SONAR_TOKEN,

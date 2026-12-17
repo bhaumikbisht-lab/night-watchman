@@ -149,7 +149,7 @@ export const gitOperations: GitOperations = {
   async changedFiles(root, base) {
     const tracked = (await git(root, ['diff', '--name-only', '-z', base])).split('\0').filter(Boolean);
     const untracked = (await git(root, ['ls-files', '--others', '--exclude-standard', '-z'])).split('\0').filter(Boolean);
-    return [...new Set([...tracked, ...untracked])].sort();
+    return [...new Set([...tracked, ...untracked])].sort((a, b) => a.localeCompare(b));
   },
   async trackedChangedFiles(root, base) {
     return (await git(root, ['diff', '--name-only', '-z', base])).split('\0').filter(Boolean);
