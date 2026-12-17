@@ -8,8 +8,9 @@
 - **Reporter:** Compiles evidence, pushes morning report, rollback links.
 
 ## Checkpoints/Resume
-- Each step stores state, allowing checkpoint-and-resume if interrupted.
-- Recovery possible after failures; fix/verify safely continues or rolls back.
+- The runner awaits the checkpoint saver at every `workflow.checkpointed` event; the saver writes `runs/checkpoint.json.tmp` and renames it over `runs/checkpoint.json` on persistent disk.
+- Resume uses the checkpoint's stored input and completed-node outputs. Finished steps never repeat; the in-flight step may repeat after failure.
+- Any later side effects must therefore use deterministic branch names and check for an existing PR before attempting duplicate work.
 
 ## Verification Evidence
 - Test results (passed/failed)

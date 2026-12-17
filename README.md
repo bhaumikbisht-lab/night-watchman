@@ -35,8 +35,11 @@ Codebases accumulate issues overnight. Teams waste time triaging low-confidence 
 3. Run `npm install`.
 4. Copy `.env.example` to `.env` and fill in real values (keep secrets safe!).
 
+## How the model layer works
+Omega handles orchestration, roles, checkpoints, resume, supervision, and logging. Tirion (using GitHub Copilot) writes code later; Copilot OAuth is not usable from Omega code, so this project has no code path that attempts to use it. This checkpoint-core stage makes no model calls.
+
 ## Status
-Scaffold stage. (No agent logic implemented yet; structure only.)
+Omega checkpoint core. The deterministic workflow and durable checkpoint/resume foundation are implemented; repository scanning and code fixes are not yet wired in.
 
 ---
 Built with Tirion. Runs on Omega. Team PANTHERS, Night Shift hackathon.
