@@ -1,0 +1,22 @@
+{
+  "_fixtureLabel": "Synthetic test values using the documented SonarQube Web API response shape; not live project data.",
+  "qualityGate": {
+    "projectStatus": {
+      "status": "OK",
+      "conditions": [
+        { "status": "OK", "metricKey": "bugs", "actualValue": "0" }
+      ]
+    }
+  },
+  "measures": {
+    "component": {
+      "key": "fixture-project",
+      "name": "Fixture project",
+      "qualifier": "TRK",
+      "measures": [
+        { "metric": "ncloc", "value": "42" },
+        { "metric": "alert_status", "value": "OK" }
+      ]
+    }
+  }
+}

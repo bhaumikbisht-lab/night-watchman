@@ -7,6 +7,7 @@ import { promises as fs } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseNightArgs, runNight } from './loop.js';
+import { watchDisplayFromCycleResult } from './watch-output.js';
 
 console.log("Night Watchman");
 console.log("Crew Roles: Watcher, Triager, Fixer, Verifier, Reporter");
@@ -45,19 +46,16 @@ async function main() {
   } else if (args[0] === 'watch') {
     const result = await runCycle({});
     if (result.status !== 'succeeded') throw new Error('Watch cycle failed; inspect the run log.');
-    const envelope = result.output as { content?: Record<string, unknown> };
-    const report = envelope.content ?? {};
-    const watch = report.watch as { gateStatus?: { status?: string }; measures?: Record<string, string> } | undefined;
-    const fixQueue = Array.isArray(report.fixQueue) ? report.fixQueue as Array<Record<string, unknown>> : [];
-    console.log(`Gate: ${watch?.gateStatus?.status ?? 'unknown'}`);
-    console.log(`Measures: ${JSON.stringify(watch?.measures ?? {})}`);
-    console.log(`Issues: ${String(report.issueCount ?? 0)}`);
+    const display = watchDisplayFromCycleResult(result);
+    console.log(`Gate: ${display.gateStatus}`);
+    console.log(`Measures: ${JSON.stringify(display.measures)}`);
+    console.log(`Issues: ${String(display.issueCount)}`);
     console.log('Fix queue:');
-    if (fixQueue.length === 0) console.log('  (empty)');
-    for (const issue of fixQueue) {
+    if (display.fixQueue.length === 0) console.log('  (empty)');
+    for (const issue of display.fixQueue) {
       console.log(`  ${String(issue.key)} ${String(issue.rule)} ${String(issue.severity)}`);
     }
-    console.log(`Needs human: ${String(report.needsHumanCount ?? 0)}`);
+    console.log(`Needs human: ${String(display.needsHumanCount)}`);
   } else if (args[0] === 'resume') {
     const result = await resumeCycle();
     if (!result.resumed) {

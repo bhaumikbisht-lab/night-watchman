@@ -4,10 +4,16 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { fetchGateStatus, fetchIssues, fetchMeasures, type SonarOptions } from '../src/lib/sonar.js';
+import { watchDisplayFromCycleResult } from '../src/cli/watch-output.js';
 
 const fixture = JSON.parse(await readFile(new URL('./fixtures/sonar-issues.json', import.meta.url), 'utf8')) as {
   issues: Array<Record<string, unknown>>;
   paging: { total: number };
+};
+// Labelled fixture with real SonarQube API response shape; values are synthetic test data.
+const projectResponses = JSON.parse(await readFile(new URL('./fixtures/sonar-project-responses.json', import.meta.url), 'utf8')) as {
+  qualityGate: Record<string, unknown>;
+  measures: Record<string, unknown>;
 };
 
 type Responder = (request: IncomingMessage, response: ServerResponse) => void;
@@ -41,9 +47,9 @@ test('Sonar client maps issues and reads gate and measure summaries from local A
       sample.issues[0].message = 'M'.repeat(250);
       json(response, sample);
     } else if (url.pathname === '/api/qualitygates/project_status') {
-      json(response, { projectStatus: { status: 'OK', conditions: [{ status: 'OK', metricKey: 'bugs', actualValue: '0' }] } });
+      json(response, projectResponses.qualityGate);
     } else {
-      json(response, { component: { measures: [{ metric: 'ncloc', value: '42' }, { metric: 'alert_status', value: 'OK' }] } });
+      json(response, projectResponses.measures);
     }
   });
 
@@ -59,6 +65,9 @@ test('Sonar client maps issues and reads gate and measure summaries from local A
     assert.equal(gate.status, 'OK');
     assert.equal(gate.conditions[0].metricKey, 'bugs');
     assert.deepEqual(measures, { ncloc: '42', alert_status: 'OK' });
+    const display = watchDisplayFromCycleResult({ output: { content: { summary: { gateStatus: gate.status, measures } } } });
+    assert.equal(display.gateStatus, 'OK');
+    assert.deepEqual(display.measures, { ncloc: '42', alert_status: 'OK' });
     assert.match(observed[0], /componentKeys=fixture-project/);
     assert.match(observed[0], /resolved=false/);
     assert.match(observed[0], /ps=100/);

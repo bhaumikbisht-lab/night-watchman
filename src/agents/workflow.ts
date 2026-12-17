@@ -208,6 +208,9 @@ function createCycleWorkflow(options: CycleOptions) {
       const issuesSeen = Number(watch.issueCount ?? issues.length);
       const fixAttempts = Array.isArray(data.fixResults) ? data.fixResults.length : 0;
       const cap = options.maxFixesPerCycle ?? MAX_FIXES_PER_CYCLE;
+      const gateStatus = String(asObject(watch.gateStatus).status ?? 'unknown');
+      const measures = asObject(watch.measures);
+      const fixQueue = Array.isArray(data.fixQueue) ? data.fixQueue as JsonObject[] : [];
       const report = await writeReport({
         cycles: 1, cyclesCompleted: 1, issuesSeen, fixAttempts,
         fixed, rejected, needsHuman: pending, alreadyOpen, skipped,
@@ -216,8 +219,13 @@ function createCycleWorkflow(options: CycleOptions) {
       return {
         summary: {
           text: report.summary,
+          gateStatus,
+          measures,
+          issueCount: issuesSeen,
           issuesSeen,
           fixAttempts,
+          fixQueue: fixQueue.map(issue => ({ key: issue.key, rule: issue.rule, severity: issue.severity })),
+          needsHumanCount: needsHuman.length,
           fixed, rejected, needsHuman: pending, alreadyOpen, skipped,
         },
         reportPaths: { markdown: report.markdownPath, html: report.htmlPath },
