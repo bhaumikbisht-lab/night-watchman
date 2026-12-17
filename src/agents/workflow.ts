@@ -14,18 +14,22 @@ import {
 } from '@future-agi/omega-core';
 import { clearCheckpoint, loadCheckpoint, saveCheckpoint } from '../lib/checkpoint.js';
 import { appendRunLog } from '../lib/run-log.js';
+import { summarizeInputIssues, watchSonar } from './watcher.js';
+import { MAX_FIXES_PER_CYCLE, SAFE_RULES, triageIssues, type TriageIssue } from './triager.js';
 
-export const RULE_ALLOWLIST = ['java:S1128'] as const;
+export { MAX_FIXES_PER_CYCLE, SAFE_RULES, triageIssues };
+export const RULE_ALLOWLIST = Object.keys(SAFE_RULES) as Array<keyof typeof SAFE_RULES>;
 export const DEFAULT_CHECKPOINT_FILE = 'runs/checkpoint.json';
 export const DEFAULT_RUN_LOG_FILE = 'runs/latest.log';
 
-export interface IssueInput extends JsonObject {
-  readonly id: string;
+export interface IssueInput {
+  readonly id?: string;
+  readonly key?: string;
   readonly rule: string;
 }
 
 export interface CycleInput {
-  readonly issues: IssueInput[];
+  readonly issues?: IssueInput[];
   /** Test-only switch; requires a mutable counter in options to fail once. */
   readonly testFailTriageOnce?: boolean;
 }
@@ -36,11 +40,6 @@ export interface CycleOptions {
   readonly testCounters?: { watch?: number; triageFailures?: number };
 }
 
-interface TriageOutput {
-  readonly fixQueue: Array<{ id: string; rule: string }>;
-  readonly needsHuman: Array<{ id: string; rule: string }>;
-}
-
 function asObject(value: JsonValue | undefined): JsonObject {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const object = value as JsonObject;
@@ -48,24 +47,33 @@ function asObject(value: JsonValue | undefined): JsonObject {
   return content && typeof content === 'object' && !Array.isArray(content) ? content as JsonObject : object;
 }
 
-function issueList(value: JsonValue | undefined): IssueInput[] {
-  const input = asObject(value);
-  const issues = Array.isArray(input.issues) ? input.issues : [];
-  return issues.filter((issue): issue is JsonObject => Boolean(issue) && typeof issue === 'object' && !Array.isArray(issue))
-    .map(issue => ({ id: String(issue.id ?? ''), rule: String(issue.rule ?? '') }));
-}
-
 function createCycleWorkflow(options: CycleOptions) {
   const counters = options.testCounters;
   const watchTool: ToolDefinition<JsonObject, JsonValue> = {
     name: 'night_watchman_watch',
-    description: 'Pass the caller-provided issue summaries to triage.',
+    description: 'Read unresolved SonarQube Cloud issues or accept caller-provided test input.',
     inputSchema: { type: 'object', additionalProperties: true },
     annotations: { readOnly: true },
-    execute: input => {
+    execute: async input => {
       if (counters) counters.watch = (counters.watch ?? 0) + 1;
-      // Next task: replace caller-provided issues with real SonarQube fetching.
-      return { issues: issueList(input), testFailTriageOnce: input.testFailTriageOnce === true };
+      const source = Array.isArray(input.issues) ? 'input' : 'sonar';
+      try {
+        const summary = source === 'input'
+          ? summarizeInputIssues(input.issues as unknown[])
+          : await watchSonar();
+        await appendRunLog(options.runLogFile ?? DEFAULT_RUN_LOG_FILE, 'watch.source', {
+          source,
+          issueCount: summary.issueCount,
+        });
+        return {
+          ...summary,
+          ...(input.testFailTriageOnce === true ? { testFailTriageOnce: true } : {}),
+        } as unknown as JsonValue;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Sonar request failed.';
+        await appendRunLog(options.runLogFile ?? DEFAULT_RUN_LOG_FILE, 'watch.failed', { error: message });
+        throw error;
+      }
     },
   };
   const triageTool: ToolDefinition<JsonObject, JsonValue> = {
@@ -79,12 +87,9 @@ function createCycleWorkflow(options: CycleOptions) {
         counters.triageFailures = 1;
         throw new Error('test-only triage failure');
       }
-      const fixQueue: TriageOutput['fixQueue'] = [];
-      const needsHuman: TriageOutput['needsHuman'] = [];
-      for (const issue of issueList(input)) {
-        (RULE_ALLOWLIST.includes(issue.rule as typeof RULE_ALLOWLIST[number]) ? fixQueue : needsHuman).push(issue);
-      }
-      return { fixQueue, needsHuman };
+      const watch = asObject(data.watch ?? data);
+      const issues = Array.isArray(watch.issues) ? watch.issues as unknown as TriageIssue[] : [];
+      return { watch, ...triageIssues(issues) } as unknown as JsonValue;
     },
   };
   const reportTool: ToolDefinition<JsonObject, JsonValue> = {
@@ -96,9 +101,12 @@ function createCycleWorkflow(options: CycleOptions) {
       const data = asObject(input);
       const fixQueue = Array.isArray(data.fixQueue) ? data.fixQueue as JsonObject[] : [];
       const needsHuman = Array.isArray(data.needsHuman) ? data.needsHuman as JsonObject[] : [];
-      const ids = (items: JsonObject[]) => items.map(item => String(item.id ?? '')).join(', ');
+      const watch = asObject(data.watch);
+      const issueIds = (items: JsonObject[]) => items.map(item => String(item.key ?? '')).join(', ');
       return {
-        report: `Fixable (${fixQueue.length}): ${ids(fixQueue)}; Needs human (${needsHuman.length}): ${ids(needsHuman)}`,
+        ...data,
+        issueCount: watch.issueCount ?? fixQueue.length + needsHuman.length,
+        report: `Fixable (${fixQueue.length}): ${issueIds(fixQueue)}; Needs human (${needsHuman.length}): ${issueIds(needsHuman)}`,
         fixCount: fixQueue.length,
         needsHumanCount: needsHuman.length,
       };
@@ -141,13 +149,15 @@ function runnerInput(input: CycleInput) {
 }
 
 function validateInput(input: CycleInput): void {
+  if (input.issues === undefined) return;
   if (!Array.isArray(input.issues) || input.issues.length > 500) {
     throw new Error('Cycle input must contain at most 500 issues.');
   }
   for (const issue of input.issues) {
-    if (!issue || typeof issue.id !== 'string' || issue.id.length === 0 || issue.id.length > 128 ||
+    const key = issue?.key ?? issue?.id;
+    if (!issue || typeof key !== 'string' || key.length === 0 || key.length > 128 ||
       typeof issue.rule !== 'string' || issue.rule.length === 0 || issue.rule.length > 128) {
-      throw new Error('Each issue must have a non-empty id and rule key no longer than 128 characters.');
+      throw new Error('Each issue must have a non-empty key and rule key no longer than 128 characters.');
     }
   }
 }
@@ -156,9 +166,13 @@ export async function runCycle(input: CycleInput, options: CycleOptions = {}) {
   validateInput(input);
   const checkpointFile = options.checkpointFile ?? DEFAULT_CHECKPOINT_FILE;
   const logFile = options.runLogFile ?? DEFAULT_RUN_LOG_FILE;
-  await appendRunLog(logFile, 'cycle.started', { issueCount: input.issues.length });
+  const normalizedInput: CycleInput = {
+    ...(input.issues === undefined ? {} : { issues: summarizeInputIssues(input.issues).issues }),
+    ...(input.testFailTriageOnce === true ? { testFailTriageOnce: true } : {}),
+  };
+  await appendRunLog(logFile, 'cycle.started', { issueCount: normalizedInput.issues?.length ?? 0 });
   const { definition, runner } = createCycleWorkflow(options);
-  const result = await runner.run(definition, runnerInput(input));
+  const result = await runner.run(definition, runnerInput(normalizedInput));
   if (result.status === 'succeeded') await clearCheckpoint(checkpointFile);
   await appendRunLog(logFile, 'cycle.finished', { status: result.status });
   return result;
@@ -177,12 +191,6 @@ export async function resumeCycle(options: CycleOptions = {}) {
   if (result.status === 'succeeded') await clearCheckpoint(checkpointFile);
   await appendRunLog(logFile, 'cycle.finished', { status: result.status });
   return { resumed: true as const, result };
-}
-
-export function triageIssues(issues: readonly IssueInput[]): TriageOutput {
-  const fixQueue = issues.filter(issue => RULE_ALLOWLIST.includes(issue.rule as typeof RULE_ALLOWLIST[number]));
-  const needsHuman = issues.filter(issue => !RULE_ALLOWLIST.includes(issue.rule as typeof RULE_ALLOWLIST[number]));
-  return { fixQueue, needsHuman };
 }
 
 export type { AgentWorkflowCheckpoint };

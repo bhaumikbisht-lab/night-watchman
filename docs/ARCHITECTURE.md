@@ -7,6 +7,10 @@
 - **Verifier:** Runs tests, SonarQube quality gate, and spends budget.
 - **Reporter:** Compiles evidence, pushes morning report, rollback links.
 
+## Watcher and Triager
+- Watcher uses SonarQube Cloud by default, reads unresolved issues plus the main-branch quality gate and measures, and records whether its source was Sonar or caller input.
+- Triager queues only the four explicit safe TypeScript code-smell rules; other issue types/rules require human review. At most three candidates enter a cycle's fix queue.
+
 ## Checkpoints/Resume
 - The runner awaits the checkpoint saver at every `workflow.checkpointed` event; the saver writes `runs/checkpoint.json.tmp` and renames it over `runs/checkpoint.json` on persistent disk.
 - Resume uses the checkpoint's stored input and completed-node outputs. Finished steps never repeat; the in-flight step may repeat after failure.

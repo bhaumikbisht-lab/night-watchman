@@ -8,7 +8,7 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "build": "tsc && cp -R dist/src/cli dist/src/agents dist/src/lib dist/",
+    "build": "tsc && cp -R dist/src/cli dist/src/agents dist/src/lib dist/ && cp -R tests/fixtures dist/tests/fixtures",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node --test dist/tests/*.test.js",
     "start": "node dist/cli/main.js"

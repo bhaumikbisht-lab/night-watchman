@@ -1,0 +1,60 @@
+{
+  "issues": [
+    {
+      "key": "FIXTURE-TYPESCRIPT-S1481",
+      "rule": "typescript:S1481",
+      "severity": "MAJOR",
+      "type": "CODE_SMELL",
+      "component": "sample:src/sample.ts",
+      "line": 12,
+      "message": "FIXTURE unused local variable",
+      "status": "OPEN",
+      "creationDate": "2025-01-03T00:00:00+0000"
+    },
+    {
+      "key": "FIXTURE-TYPESCRIPT-S1128",
+      "rule": "typescript:S1128",
+      "severity": "MINOR",
+      "type": "CODE_SMELL",
+      "component": "sample:src/other.ts",
+      "line": 4,
+      "message": "FIXTURE unused import",
+      "status": "OPEN",
+      "creationDate": "2025-01-02T00:00:00+0000"
+    },
+    {
+      "key": "FIXTURE-BUG",
+      "rule": "typescript:S1481",
+      "severity": "CRITICAL",
+      "type": "BUG",
+      "component": "sample:src/bug.ts",
+      "line": 9,
+      "message": "FIXTURE bug issue",
+      "status": "OPEN",
+      "creationDate": "2025-01-01T00:00:00+0000"
+    },
+    {
+      "key": "FIXTURE-VULNERABILITY",
+      "rule": "typescript:S1128",
+      "severity": "BLOCKER",
+      "type": "VULNERABILITY",
+      "component": "sample:src/vulnerable.ts",
+      "line": 21,
+      "message": "FIXTURE vulnerability issue",
+      "status": "OPEN",
+      "creationDate": "2025-01-04T00:00:00+0000"
+    },
+    {
+      "key": "FIXTURE-UNKNOWN-RULE",
+      "rule": "typescript:S9999",
+      "severity": "INFO",
+      "type": "CODE_SMELL",
+      "component": "sample:src/unknown.ts",
+      "line": 2,
+      "message": "FIXTURE unknown rule",
+      "status": "OPEN",
+      "creationDate": "2025-01-05T00:00:00+0000"
+    }
+  ],
+  "paging": { "pageIndex": 1, "pageSize": 100, "total": 5 }
+}

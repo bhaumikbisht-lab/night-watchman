@@ -12,6 +12,22 @@ async function main() {
     const inputPath = args[2];
     const input = JSON.parse(await fs.readFile(inputPath, 'utf8'));
     await runCycle(input);
+  } else if (args[0] === 'watch') {
+    const result = await runCycle({});
+    if (result.status !== 'succeeded') throw new Error('Watch cycle failed; inspect the run log.');
+    const envelope = result.output as { content?: Record<string, unknown> };
+    const report = envelope.content ?? {};
+    const watch = report.watch as { gateStatus?: { status?: string }; measures?: Record<string, string> } | undefined;
+    const fixQueue = Array.isArray(report.fixQueue) ? report.fixQueue as Array<Record<string, unknown>> : [];
+    console.log(`Gate: ${watch?.gateStatus?.status ?? 'unknown'}`);
+    console.log(`Measures: ${JSON.stringify(watch?.measures ?? {})}`);
+    console.log(`Issues: ${String(report.issueCount ?? 0)}`);
+    console.log('Fix queue:');
+    if (fixQueue.length === 0) console.log('  (empty)');
+    for (const issue of fixQueue) {
+      console.log(`  ${String(issue.key)} ${String(issue.rule)} ${String(issue.severity)}`);
+    }
+    console.log(`Needs human: ${String(report.needsHumanCount ?? 0)}`);
   } else if (args[0] === 'resume') {
     const result = await resumeCycle();
     if (!result.resumed) {
@@ -20,6 +36,7 @@ async function main() {
   } else {
     console.log('Usage:');
     console.log('  node dist/cli/main.js cycle --input <file.json>');
+    console.log('  node dist/cli/main.js watch');
     console.log('  node dist/cli/main.js resume');
   }
 }

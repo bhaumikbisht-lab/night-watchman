@@ -8,11 +8,11 @@ import { RULE_ALLOWLIST, runCycle, resumeCycle, triageIssues, type CycleInput } 
 
 test('triage allowlist sends permitted rules to fixQueue and unknown rules to needsHuman', () => {
   const result = triageIssues([
-    { id: 'safe-issue', rule: RULE_ALLOWLIST[0] },
-    { id: 'unknown-issue', rule: 'unknown:rule' },
+    { key: 'safe-issue', rule: RULE_ALLOWLIST[0], severity: 'MAJOR', type: 'CODE_SMELL', component: 'sample:src/safe.ts' },
+    { key: 'unknown-issue', rule: 'unknown:rule', severity: 'MINOR', type: 'CODE_SMELL', component: 'sample:src/unknown.ts' },
   ]);
-  assert.deepEqual(result.fixQueue.map(issue => issue.id), ['safe-issue']);
-  assert.deepEqual(result.needsHuman.map(issue => issue.id), ['unknown-issue']);
+  assert.deepEqual(result.fixQueue.map(issue => issue.key), ['safe-issue']);
+  assert.deepEqual(result.needsHuman.map(issue => issue.key), ['unknown-issue']);
 });
 
 test('resume continues after failed triage without rerunning the completed watch step', async () => {
