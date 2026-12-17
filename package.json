@@ -1,0 +1,25 @@
+{
+  "name": "night-watchman",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Overnight repo guardian – Team PANTHERS, Night Shift hackathon.",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test dist/tests/smoke.test.js",
+    "start": "node dist/cli/main.js"
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "latest",
+    "@future-agi/omega-sdk": "latest",
+    "@future-agi/omega-memory": "latest"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3",
+    "@types/node": "^20.11.30"
+  }
+}
