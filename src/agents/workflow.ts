@@ -14,6 +14,7 @@ import {
 } from '@future-agi/omega-core';
 import { clearCheckpoint, loadCheckpoint, saveCheckpoint } from '../lib/checkpoint.js';
 import { appendRunLog } from '../lib/run-log.js';
+import { writeReport, type NightState, type ReportIssue } from './reporter.js';
 import { summarizeInputIssues, watchSonar } from './watcher.js';
 import { MAX_FIXES_PER_CYCLE, SAFE_RULES, triageIssues, type TriageIssue } from './triager.js';
 import { fixIssue, type FixResult, type FixerOptions } from './fixer.js';
@@ -43,6 +44,8 @@ export interface CycleOptions {
   readonly testCounters?: { watch?: number; triageFailures?: number };
   readonly fixer?: FixerOptions;
   readonly verifier?: VerifierOptions;
+  readonly reportDirectory?: string;
+  readonly maxFixesPerCycle?: number;
 }
 
 function asObject(value: JsonValue | undefined): JsonObject {
@@ -94,7 +97,10 @@ function createCycleWorkflow(options: CycleOptions) {
       }
       const watch = asObject(data.watch ?? data);
       const issues = Array.isArray(watch.issues) ? watch.issues as unknown as TriageIssue[] : [];
-      return { watch, ...triageIssues(issues) } as unknown as JsonValue;
+      const triage = triageIssues(issues);
+      const cap = Math.max(1, Math.min(MAX_FIXES_PER_CYCLE, options.maxFixesPerCycle ?? MAX_FIXES_PER_CYCLE));
+      const capped = triage.fixQueue.slice(cap).map(issue => ({ ...issue, reason: 'cycle cap' }));
+      return { watch, fixQueue: triage.fixQueue.slice(0, cap), needsHuman: [...triage.needsHuman, ...capped] } as unknown as JsonValue;
     },
   };
   const fixTool: ToolDefinition<JsonObject, JsonValue> = {
@@ -164,31 +170,58 @@ function createCycleWorkflow(options: CycleOptions) {
   };
   const reportTool: ToolDefinition<JsonObject, JsonValue> = {
     name: 'night_watchman_report',
-    description: 'Create a deterministic compact cycle summary.',
+    description: 'Write a deterministic report from this cycle without invoking a model.',
     inputSchema: { type: 'object', additionalProperties: true },
-    annotations: { readOnly: true },
-    execute: input => {
+    annotations: { readOnly: false },
+    execute: async input => {
       const data = asObject(input);
-      const fixQueue = Array.isArray(data.fixQueue) ? data.fixQueue as JsonObject[] : [];
-      const needsHuman = Array.isArray(data.needsHuman) ? data.needsHuman as JsonObject[] : [];
       const watch = asObject(data.watch);
+      const issues = Array.isArray(watch.issues) ? watch.issues as JsonObject[] : [];
       const outcomes = Array.isArray(data.outcomes) ? data.outcomes as JsonObject[] : [];
-      const outcomeText = outcomes.map(outcome => {
-        const status = String(outcome.status ?? 'skipped');
-        const key = String(outcome.issueKey ?? 'unknown');
-        if (status === 'fixed') return `${key}: fixed + PR ${String(outcome.prUrl ?? 'pending URL')}`;
-        if (status === 'rejected') return `${key}: rejected (${String(outcome.reason ?? 'verification failed')})`;
-        if (status === 'already-open') return `${key}: already-open ${String(outcome.prUrl ?? '')}`;
-        if (status === 'pending') return `${key}: pending (${String(outcome.reason ?? 'quality gate pending')})`;
-        return `${key}: skipped (${String(outcome.reason ?? 'not attempted')})`;
-      }).join('; ');
-      return {
-        ...data,
-        issueCount: watch.issueCount ?? fixQueue.length + needsHuman.length,
-        report: `Fixable (${fixQueue.length}); Needs human (${needsHuman.length}); Outcomes: ${outcomeText || 'none'}`,
-        fixCount: fixQueue.length,
-        needsHumanCount: needsHuman.length,
+      const needsHuman = Array.isArray(data.needsHuman) ? data.needsHuman as JsonObject[] : [];
+      const issueFor = (key: string) => issues.find(issue => issue.key === key) ?? {};
+      const asIssue = (entry: JsonObject, reason?: string): ReportIssue => {
+        const key = String(entry.issueKey ?? entry.key ?? 'unknown');
+        const source = issueFor(key);
+        const component = String(entry.component ?? source.component ?? '');
+        const file = component.includes(':') ? component.slice(component.lastIndexOf(':') + 1) : component;
+        return { issueKey: key, rule: String(entry.rule ?? source.rule ?? ''), severity: String(entry.severity ?? source.severity ?? ''), file, ...(reason ? { reason } : entry.reason ? { reason: String(entry.reason) } : {}) };
       };
+      const fixed: ReportIssue[] = [];
+      const rejected: ReportIssue[] = [];
+      const alreadyOpen: ReportIssue[] = [];
+      const skipped: ReportIssue[] = [];
+      const pending: ReportIssue[] = [];
+      for (const outcome of outcomes) {
+        const status = String(outcome.status ?? 'skipped');
+        const entry = asIssue(outcome, outcome.reason ? String(outcome.reason) : undefined);
+        if (status === 'fixed') {
+          const checks = Array.isArray(outcome.checks) ? outcome.checks as unknown as NonNullable<ReportIssue['checks']> : [];
+          const gateCheck = checks.find(check => check.name.toLowerCase().includes('sonar'));
+          fixed.push({ ...entry, ...(outcome.prUrl ? { prUrl: String(outcome.prUrl) } : {}), ...(gateCheck ? { gate: gateCheck.ok === null ? 'PENDING' : gateCheck.ok ? 'PASS' : 'FAIL' } : {}), checks });
+        } else if (status === 'rejected') rejected.push(entry);
+        else if (status === 'already-open') alreadyOpen.push({ ...entry, ...(outcome.prUrl ? { prUrl: String(outcome.prUrl) } : {}) });
+        else if (status === 'pending') pending.push({ ...entry, why: String(outcome.reason ?? 'SonarQube gate pending') });
+        else skipped.push(entry);
+      }
+      for (const item of needsHuman) pending.push(asIssue(item, String(item.reason ?? 'not allowlisted or cycle cap')));
+      const issuesSeen = Number(watch.issueCount ?? issues.length);
+      const fixAttempts = Array.isArray(data.fixResults) ? data.fixResults.length : 0;
+      const cap = options.maxFixesPerCycle ?? MAX_FIXES_PER_CYCLE;
+      const report = await writeReport({
+        cycles: 1, cyclesCompleted: 1, issuesSeen, fixAttempts,
+        fixed, rejected, needsHuman: pending, alreadyOpen, skipped,
+        caps: { maxFixesPerCycle: cap },
+      }, { directory: options.reportDirectory, runLogFile: options.runLogFile ?? DEFAULT_RUN_LOG_FILE });
+      return {
+        summary: {
+          text: report.summary,
+          issuesSeen,
+          fixAttempts,
+          fixed, rejected, needsHuman: pending, alreadyOpen, skipped,
+        },
+        reportPaths: { markdown: report.markdownPath, html: report.htmlPath },
+      } as unknown as JsonValue;
     },
   };
 
@@ -247,6 +280,8 @@ export async function runCycle(input: CycleInput, options: CycleOptions = {}) {
   validateInput(input);
   const checkpointFile = options.checkpointFile ?? DEFAULT_CHECKPOINT_FILE;
   const logFile = options.runLogFile ?? DEFAULT_RUN_LOG_FILE;
+  const maxFixes = options.maxFixesPerCycle ?? MAX_FIXES_PER_CYCLE;
+  if (!Number.isInteger(maxFixes) || maxFixes < 1 || maxFixes > MAX_FIXES_PER_CYCLE) throw new Error(`maxFixesPerCycle must be between 1 and ${MAX_FIXES_PER_CYCLE}.`);
   const normalizedInput: CycleInput = {
     ...(input.issues === undefined ? {} : { issues: summarizeInputIssues(input.issues).issues }),
     ...(input.testFailTriageOnce === true ? { testFailTriageOnce: true } : {}),

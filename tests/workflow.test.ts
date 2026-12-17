@@ -24,7 +24,7 @@ test('resume continues after failed triage without rerunning the completed watch
     issues: [{ id: 'issue-1', rule: RULE_ALLOWLIST[0] }],
     testFailTriageOnce: true,
   };
-  const options = { checkpointFile, runLogFile, testCounters: counters };
+  const options = { checkpointFile, runLogFile, reportDirectory: join(directory, 'reports'), testCounters: counters };
 
   try {
     const firstRun = await runCycle(input, options);

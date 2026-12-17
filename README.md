@@ -1,48 +1,93 @@
 # Night Watchman
 
-**Overnight repo guardian.**
+**A careful overnight repo guardian: triage real SonarQube findings, propose bounded fixes, prove them, and leave a morning report. Humans review and merge.**
 
-## One-line Pitch
-Night Watchman is an autonomous overnight team of Omega agents (via Tirion) that watches your repository, reads SonarQube Cloud issues, makes safe fixes, verifies with tests and SonarQube, and leaves a morning report. No auto-merge.
+## The problem
 
-## The Problem
-Codebases accumulate issues overnight. Teams waste time triaging low-confidence scanner reports and fear bot-committed changes. Human-in-the-loop, transparent, accountable bots are rare. Night Watchman solves this by transparently triaging and fixing only clear/allowed issues overnight, never merging directly.
+Small, recurring code-quality issues accumulate while teams are away. Unreviewed bots that modify a default branch are risky, while purely manual triage burns time. Night Watchman automates a narrow, auditable path from a real SonarQube Cloud issue to a verified pull request—never to an automatic merge.
 
-## Crew Roles
-- **Watcher:** Monitors repos and SonarQube Cloud for new issues.
-- **Triager:** Filters and prioritizes actionable, safe issues.
-- **Fixer:** Prepares and pushes candidate fixes, never to main.
-- **Verifier:** Runs tests and checks SonarQube quality gate for each branch/fix.
-- **Reporter:** Summarizes the night’s changes, issues fixed, evidence, and potential rollbacks.
+## Crew and guardrails
 
-## Safety Rules
-- Only works in branches; never auto-merges to main
-- Fixes only on allowlisted issues
-- Diff cap: large/dangerous changes blocked
-- Rollback/undo supported
-- Spend cap: budget enforced per run
-- Honest morning report with diff/coverage/test evidence
+| Role | Responsibility | Guardrail |
+|---|---|---|
+| Watcher | Reads unresolved SonarQube issues, quality gate, and measures | Uses the configured project; errors are logged without inventing findings |
+| Triager | Applies the deterministic TypeScript code-smell allowlist | Unknown rules go to a human; at most three fixes per cycle by default |
+| Fixer | Invokes Tirion headlessly on a deterministic fix branch | One attempt per issue per cycle; refuses a dirty tree; never targets `main` |
+| Verifier | Checks diff size, protected paths, typecheck, tests, and branch gate | PR only after proof and a passing gate; failure rolls back the fix branch |
+| Reporter | Renders deterministic Markdown and self-contained HTML | No model call; escapes values and never overwrites an existing report |
 
-## Tech Stack
-- Tirion (autonomous orchestration/execution)
-- Omega agents (@future-agi/omega-*)
-- SonarQube Cloud
-- Node.js (>=22.18)
+## Tools working together
 
-## Setup
-1. Install Node.js 22.18+.
-2. Clone this repo.
-3. Run `npm install`.
-4. Copy `.env.example` to `.env` and fill in real values (keep secrets safe!).
+- **Omega** (`@future-agi/omega-core` 1.5.0) orchestrates and checkpoints the workflow. Finished steps are not repeated on resume; an in-flight step may run again.
+- **Tirion** runs headlessly to write the smallest requested code change on a fix branch. It is not called from the report renderer.
+- **SonarQube Cloud** provides real issues and branch quality-gate status.
+- **GitHub CLI (`gh`)** checks for an existing PR and opens a PR after verification.
+- **A human** inspects the evidence and merges, if appropriate. No auto-merge and no agent push to `main`.
 
-## How the model layer works
-Omega handles orchestration, roles, checkpoints, resume, supervision, and logging. Tirion (using GitHub Copilot) writes code later; Copilot OAuth is not usable from Omega code, so this project has no code path that attempts to use it. This checkpoint-core stage makes no model calls.
+## Safety and honest limits
 
-## Demo issue seeding (planned, not yet done)
-The main branch currently has 0 issues and a passing quality gate. Before a demo, we plan to add one small, genuine code smell on a separate branch so SonarQube reports a real issue. We will not fake issues or weaken the quality gate, and no issue is being seeded in this task.
+- Only allowlisted code smells enter the default fix queue; there are at most three attempts per cycle unless the operator sets a lower cap.
+- The verifier blocks changes to `tests/`, `.github/`, `sonar-project.properties`, package configuration and changes beyond 120 lines or five files.
+- A Sonar gate that is pending does not count as a pass and does not open a PR. Cycle failures are logged; the overnight loop continues safely and resumes an unfinished checkpoint before starting a new cycle.
+- `LocalSandbox` is not, by itself, OS-level confinement. The project relies on branch discipline, narrow prompts, allowlisting, verifier checks, caps, and timeouts; it does not claim the sandbox is a security boundary.
+- Tirion uses the owner's model plan. Night Watchman caps attempts and time instead of dollars; model plan limits still apply.
+- No overnight run is guaranteed to finish within a window if an individual operation is still running. No automatic merge is attempted.
+
+## Setup and commands
+
+Node.js 22.18+ is required.
+
+```bash
+npm install
+npm run build
+npm test
+```
+
+Configure SonarQube and GitHub CLI authentication for the repository before live commands. Keep credentials out of logs and source control. The configured SonarQube project is `bhaumikbisht-lab_night-watchman` in organization `bhaumikbisht-lab`.
+
+```bash
+# One live watch/fix/verify/report cycle
+node dist/cli/main.js watch
+
+# Manually request one allowlisted issue (refuses unknown or non-allowlisted issues)
+node dist/cli/main.js fix-one --issue <SONAR_ISSUE_KEY>
+
+# Run the overnight loop (default: six hours, 20-minute interval, three fixes per cycle)
+node dist/cli/main.js night
+node dist/cli/main.js night --hours 6 --tick-minutes 20 --max-fixes-per-cycle 3
+
+# Seconds can replace, but not be combined with, --tick-minutes
+node dist/cli/main.js night --hours 6 --tick-seconds 45
+
+# Restarting `night` resumes an unfinished checkpoint first. This command resumes one cycle directly.
+node dist/cli/main.js resume
+
+# Ask the loop to stop after its current cycle; it writes a report before exiting
+mkdir -p runs && touch runs/STOP
+```
+
+The loop never prompts or reads stdin. A `SIGINT`/`SIGTERM` is handled gracefully; an interrupted checkpoint can be resumed by starting `night` again. The hard limit is 50 cycles. Timestamped events and heartbeats are appended to `runs/night-YYYY-MM-DD.log`; durable aggregate state is atomically stored in `runs/night-state.json`.
+
+## Morning report
+
+Each report is written as `reports/morning-report-YYYY-MM-DD.md` and `.html`. If that name exists, the writer uses `-2`, `-3`, and so on. Reports contain counts, fixed PRs and verifier results, rejected fixes with reasons, items needing a human, cycle/heartbeat facts, failures, and review guidance. The HTML is self-contained and follows the system light/dark preference. Reports are evidence summaries, not approval to merge.
+
+## Demo
+
+See the [three-minute demo script](docs/DEMO.md). It uses a genuine seeded SonarQube finding, demonstrates pull-the-plug resume, and never asks the audience to trust fabricated issues or logs.
+
+## AI disclosure
+
+Tirion is the primary code-writing tool for this project. Omega orchestrates the checkpointed workflow; SonarQube Cloud supplies findings and quality-gate results. Other AI assistance may be used for planning and prompt drafting, but there is no model/LLM call in the Reporter or overnight-loop control logic. Copilot OAuth is not used from Omega code.
 
 ## Status
-Fixer + Verifier: branch fixes with proof, PR on pass, never auto-merge. The workflow runs Tirion once per allowlisted issue on a deterministic branch, verifies diff, tests, and SonarQube gate, and opens a PR only after the gate passes. Failed checks roll back the branch; a pending gate stays pending and does not open a PR.
+
+**Complete MVP: overnight loop, morning report, pull-the-plug resume. 6-hour unattended run log in `runs/` after the official run.** The official six-hour unattended run has not yet been performed; this status line describes the artifact expected after that run.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
 
 ---
+
 Built with Tirion. Runs on Omega. Team PANTHERS, Night Shift hackathon.
