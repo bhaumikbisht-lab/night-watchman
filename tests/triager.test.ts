@@ -20,8 +20,12 @@ function issue(overrides: Partial<TriageIssue> = {}): TriageIssue {
 }
 
 test('allowlist sends only listed code smells to fixQueue', () => {
-  const result = triageIssues(fixture.issues);
+  const result = triageIssues([
+    ...fixture.issues,
+    issue({ key: 'FIXTURE-TYPESCRIPT-S8786', rule: 'typescript:S8786', severity: 'MAJOR', type: 'CODE_SMELL' }),
+  ]);
   assert.deepEqual(result.fixQueue.map(item => item.key), [
+    'FIXTURE-TYPESCRIPT-S8786',
     'FIXTURE-TYPESCRIPT-S1481',
     'FIXTURE-TYPESCRIPT-S1128',
   ]);
@@ -31,7 +35,8 @@ test('allowlist sends only listed code smells to fixQueue', () => {
     'FIXTURE-UNKNOWN-RULE',
   ]);
   assert.ok(result.needsHuman.every(item => item.reason.length > 0));
-  assert.equal(Object.keys(SAFE_RULES).length, 4);
+  assert.equal(SAFE_RULES['typescript:S8786'], 'regex simplification, branch-only with verifier proof');
+  assert.equal(Object.keys(SAFE_RULES).length, 5);
 });
 
 test('ranks by severity then oldest creation date', () => {

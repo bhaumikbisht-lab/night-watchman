@@ -74,7 +74,7 @@ Each report is written as `reports/morning-report-YYYY-MM-DD.md` and `.html`. If
 
 ## Demo
 
-See the [three-minute demo script](docs/DEMO.md). It uses a genuine seeded SonarQube finding, demonstrates pull-the-plug resume, and never asks the audience to trust fabricated issues or logs.
+See the [three-minute demo script](docs/DEMO.md). It uses one intentionally seeded, real-profile-compatible `typescript:S8786` regex issue in `src/sample/legacy-pricing.ts`, demonstrates pull-the-plug resume, and never asks the audience to trust fabricated issues or logs.
 
 ## AI disclosure
 

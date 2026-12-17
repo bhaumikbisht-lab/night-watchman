@@ -9,6 +9,8 @@ export const SAFE_RULES = {
   'typescript:S1128': 'unused import',
   // Removing a duplicate import preserves the single remaining import.
   'typescript:S3863': 'duplicate import',
+  // Regex simplification is branch-only and requires verifier proof.
+  'typescript:S8786': 'regex simplification, branch-only with verifier proof',
 } as const;
 
 export const MAX_FIXES_PER_CYCLE = 3;

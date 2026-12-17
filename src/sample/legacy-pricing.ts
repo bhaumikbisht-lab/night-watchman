@@ -1,15 +1,10 @@
-// Sample legacy module seeded for the Night Watchman demo: contains two intentional safe code smells (typescript:S3863 duplicate import and typescript:S1854 useless assignment) for the crew to fix. Not fake data — SonarQube reports these as genuine issues.
-import { format } from 'node:util';
-import { format as duplicateFormat } from 'node:util';
-
+// Sample legacy module seeded for the Night Watchman demo: contains one intentional safe code smell (typescript:S8786 regex super-linear backtracking) for the crew to fix. Not fake data — SonarQube reports this as a genuine issue.
 const TAX_RATE = 0.08;
 
 export function calculateTotal(price: number, quantity: number): number {
-  let subtotal = price * quantity;
-  subtotal = subtotal * (1 + TAX_RATE);
-  return subtotal;
+  return price * quantity * (1 + TAX_RATE);
 }
 
-export function formatTotal(total: number): ReturnType<typeof duplicateFormat> {
-  return format('$%d', total);
+export function normalizePath(path: string): string {
+  return path.replace(/\/+$/, '');
 }
