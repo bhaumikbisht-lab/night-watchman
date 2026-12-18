@@ -89,6 +89,20 @@ function pullRequestNumberFromUrl(url: string): number {
   return number;
 }
 
+async function updatePullRequestBodyBestEffort(gh: GitHubOperations, root: string, pullRequest: number, body: string, issue: SonarIssue, branch: string, log: string, phase: 'in-progress' | 'final'): Promise<void> {
+  try {
+    await gh.editPr(root, pullRequest, body);
+  } catch (error) {
+    await appendRunLog(log, 'gate.body_update_failed', {
+      issueKey: issue.key,
+      branch,
+      pullRequest,
+      phase,
+      error: error instanceof Error ? error.message.slice(0, 500) : 'PR body update failed.',
+    }).catch(() => undefined);
+  }
+}
+
 function renderPullRequestBody(issue: SonarIssue, checks: readonly VerificationCheck[], evidenceDir: string | undefined, gate: 'in progress' | 'PASS' | 'ERROR' | 'PENDING'): string {
   const projectUrl = `https://sonarcloud.io/project/issues?id=${encodeURIComponent(SONAR_DEFAULTS.projectKey)}&issues=${encodeURIComponent(issue.key)}`;
   const table = checks.map(check => `| ${check.name} | ${check.ok === null ? 'PENDING' : check.ok ? 'PASS' : 'FAIL'} | ${check.detail.replaceAll('|', '\\|')} |`).join('\n');
@@ -179,7 +193,7 @@ export async function publishFix(issue: SonarIssue, branch: string, checks: read
   let pushed = false;
   let prNumber: number | undefined;
   let prUrl: string | undefined;
-  let prClosed = false;
+  let gateReportedError = false;
   try {
     const file = issueFile(issue) || 'source';
     const title = `fix: ${issue.rule} in ${basename(file)} (Night Watchman, issue ${issue.key})`;
@@ -198,7 +212,7 @@ export async function publishFix(issue: SonarIssue, branch: string, checks: read
     if (existing) {
       prUrl = existing.url;
       prNumber = pullRequestNumberFromUrl(prUrl);
-      await gh.editPr(root, prNumber, initialBody);
+      await updatePullRequestBodyBestEffort(gh, root, prNumber, initialBody, issue, branch, log, 'in-progress');
     } else {
       prUrl = await gh.createPr(root, branch, title, initialBody);
       prNumber = pullRequestNumberFromUrl(prUrl);
@@ -210,12 +224,12 @@ export async function publishFix(issue: SonarIssue, branch: string, checks: read
       { name: 'SonarQube quality gate', ok: gate.status === 'OK' ? true : gate.status === 'ERROR' ? false : null, detail: gate.detail },
     ];
     const gateLabel = gate.status === 'OK' ? 'PASS' : gate.status;
-    await gh.editPr(root, prNumber, renderPullRequestBody(issue, finalChecks, evidenceDir, gateLabel));
+    await updatePullRequestBodyBestEffort(gh, root, prNumber, renderPullRequestBody(issue, finalChecks, evidenceDir, gateLabel), issue, branch, log, 'final');
 
     if (gate.status === 'ERROR') {
+      gateReportedError = true;
       const reason = `SonarQube quality gate reported ERROR; PR #${prNumber} was closed and the fix branch rolled back. ${gate.detail}`;
       await gh.closePr(root, prNumber, reason);
-      prClosed = true;
       await rollback(issue, branch, pushed, options, git, evidenceDir);
       return { verdict: 'fail', checks: finalChecks, branch, prUrl, ...(evidenceDir ? { evidenceDir } : {}), reason };
     }
@@ -227,11 +241,10 @@ export async function publishFix(issue: SonarIssue, branch: string, checks: read
     await appendRunLog(log, 'verifier.published', { issueKey: issue.key, branch, prUrl, pullRequest: prNumber });
     return { verdict: 'pass', checks: finalChecks, branch, prUrl, ...(evidenceDir ? { evidenceDir } : {}) };
   } catch (error) {
-    if (pushed) {
-      if (prNumber !== undefined && !prClosed) {
+    if (pushed && (prUrl === undefined || gateReportedError)) {
+      if (gateReportedError && prNumber !== undefined) {
         try {
-          await gh.closePr(root, prNumber, 'Verification did not complete; this pull request was closed without a passing gate. Nothing was merged.');
-          prClosed = true;
+          await gh.closePr(root, prNumber, 'SonarQube PR gate reported ERROR; closed without merge.');
         } catch {
           await appendRunLog(log, 'verifier.pr-close-failed', { issueKey: issue.key, branch, pullRequest: prNumber });
         }

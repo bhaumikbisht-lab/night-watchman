@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process';
 import { createReadStream } from 'node:fs';
-import { mkdir, rename } from 'node:fs/promises';
-import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -198,8 +199,15 @@ export const githubOperations: GitHubOperations = {
     return result.stdout.trim();
   },
   async editPr(root, number, body) {
-    const result = await runExecFile('gh', ['pr', 'edit', String(number), '--body', body], { cwd: root });
-    if (result.exitCode !== 0) throw new Error(`gh pr edit failed (exit ${result.exitCode}).`);
+    const directory = await mkdtemp(join(tmpdir(), 'night-watchman-pr-body-'));
+    const bodyFile = join(directory, 'body.md');
+    try {
+      await writeFile(bodyFile, body, 'utf8');
+      const result = await runExecFile('gh', ['pr', 'edit', String(number), '--body-file', bodyFile], { cwd: root });
+      if (result.exitCode !== 0) throw new Error(`gh pr edit failed (exit ${result.exitCode}).`);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   },
   async closePr(root, number, comment) {
     const result = await runExecFile('gh', ['pr', 'close', String(number), '--comment', comment], { cwd: root });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -105,6 +105,42 @@ test('PR is created before PR-gate polling and retained with a final PASS checks
     assert.match(finalBody, /\| Check \| Result \| Evidence \|/);
     assert.ok(finalBody.includes('\n| Diff cap | PASS |'));
     assert.equal(await gitOperations.currentBranch(root), branch);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('failed gh pr edit is logged but cannot close or roll back a passing PR', async () => {
+  const { root, branch, evidenceDir } = await makeBranch();
+  const events: string[] = [];
+  const git: GitOperations = { ...gitOperations, async pushBranch() {} };
+  const gh: GitHubOperations = {
+    async existingPrForBranch() { return undefined; },
+    async createPr(_root, _branch, _title, body) {
+      events.push('create');
+      assert.match(body, /quality gate: in progress/);
+      return 'https://example.invalid/night-watchman/pull/8';
+    },
+    async editPr() { events.push('edit-failed'); throw new Error('gh pr edit failed (exit 1)'); },
+    async closePr() { events.push('close'); assert.fail('a passing gate must leave the PR open'); },
+  };
+  const runLogFile = join(root, 'runs/latest.log');
+  try {
+    const result = await verifyFix(issue, { issueKey: issue.key, branch, status: 'fixed', evidenceDir }, {
+      repoRoot: root, git, gh, runCommand: successCommand(),
+      fetchGate: async number => { events.push('gate'); assert.equal(number, '8'); return { status: 'OK', conditions: [] }; },
+      gatePollTimeoutMs: 0, runLogFile,
+    });
+    assert.equal(result.verdict, 'pass');
+    assert.equal(result.prUrl, 'https://example.invalid/night-watchman/pull/8');
+    assert.ok(events.indexOf('create') < events.indexOf('gate'));
+    assert.ok(events.indexOf('gate') < events.indexOf('edit-failed'));
+    assert.ok(!events.includes('close'));
+    assert.equal(await gitOperations.currentBranch(root), branch);
+    assert.equal(await gitOperations.branchExists(root, branch), true);
+    const log = await readFile(runLogFile, 'utf8');
+    assert.ok(log.includes('gate.body_update_failed'));
+    assert.match(log, /gh pr edit failed \(exit 1\)/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
