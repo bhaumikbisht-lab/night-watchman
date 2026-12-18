@@ -14,5 +14,8 @@ export function normalizePath(path: string): string {
 
 // Seeded legacy code for Night Watchman to fix; this regex triggers typescript:S8786.
 export function stripTrailingSlashes(value: string): string {
-  return value.replace(/\/+$/, '');
+  while (value.endsWith('/')) {
+    value = value.slice(0, -1);
+  }
+  return value;
 }
