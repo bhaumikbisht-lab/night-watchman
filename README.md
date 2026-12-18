@@ -82,7 +82,9 @@ Tirion is the primary code-writing tool for this project. Omega orchestrates the
 
 ## Status
 
-**Complete MVP: overnight loop, morning report, pull-the-plug resume. 6-hour unattended run log in `runs/` after the official run.** The official six-hour unattended run has not yet been performed; this status line describes the artifact expected after that run.
+**Official six-hour unattended run completed 2026-12-18.** The log is `runs/night-2026-12-18.log`; the final report is `reports/morning-report-2026-12-18-40.md`. It recorded 18 cycles/heartbeats over six hours: 16 cycles reached the Fixer and each was refused because generated report/run files made the worktree appear dirty; two other cycles failed on Sonar network errors before reaching the Fixer. The dirty-tree check was subsequently fixed to ignore untracked `reports/` and `runs/` artifacts while still refusing tracked-file changes.
+
+The same `typescript:S8786` issue was later fixed in [PR #3](https://github.com/bhaumikbisht-lab/night-watchman/pull/3), which was merged. SonarQube reports the PR gate as **OK** and its GitHub SonarCloud check succeeded. The PR body still says the check is in progress because its final body edit failed; the gate result came from SonarQube, not that body text. [PR #2](https://github.com/bhaumikbisht-lab/night-watchman/pull/2) was the first merged agent PR; [PR #1](https://github.com/bhaumikbisht-lab/night-watchman/pull/1) was an earlier closed attempt. [SonarQube project — PR #3 analysis](https://sonarcloud.io/dashboard?id=bhaumikbisht-lab_night-watchman&pullRequest=3).
 
 ## License
 
