@@ -6,5 +6,8 @@ export function calculateTotal(price: number, quantity: number): number {
 }
 
 export function normalizePath(path: string): string {
-  return path.replace(/\/+$/, '');
+  while (path.endsWith('/')) {
+    path = path.slice(0, -1);
+  }
+  return path;
 }
