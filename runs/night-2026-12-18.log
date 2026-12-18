@@ -1,0 +1,258 @@
+2026-12-18T03:52:39.255Z night.started {"hours":6,"tickMinutes":20,"pid":39358}
+2026-12-18T03:52:39.257Z night.heartbeat {"tick":1,"uptimeMinutes":0,"cyclesCompleted":0}
+2026-12-18T03:52:39.258Z cycle.started {"issueCount":0}
+2026-12-18T03:52:39.282Z cycle.checkpointed {"nextNodeIds":["watch"]}
+2026-12-18T03:52:40.414Z watch.failed {"error":"Sonar request failed: network error (no HTTP status or response body)."}
+2026-12-18T03:52:40.426Z cycle.checkpointed {"nodeId":"watch","nextNodeIds":[]}
+2026-12-18T03:52:40.429Z cycle.finished {"status":"failed"}
+2026-12-18T03:52:40.430Z night.cycle_failed {"tick":1,"error":"workflow returned a non-succeeded status"}
+2026-12-18T04:12:41.412Z night.heartbeat {"tick":2,"uptimeMinutes":20,"cyclesCompleted":0}
+2026-12-18T04:12:41.468Z night.resumed {"checkpointFile":"runs/checkpoint.json","tick":2}
+2026-12-18T04:12:41.473Z cycle.resumed {}
+2026-12-18T04:12:43.288Z watch.source {"source":"sonar","issueCount":1}
+2026-12-18T04:12:43.302Z cycle.checkpointed {"nextNodeIds":["triage"]}
+2026-12-18T04:12:43.312Z cycle.checkpointed {"nextNodeIds":["fix"]}
+2026-12-18T04:12:43.417Z fixer.refused {"issueKey":"AaKHRaEJEWRS2u7rFGWD","reason":"working tree is dirty"}
+2026-12-18T04:12:43.426Z cycle.checkpointed {"nextNodeIds":["verify"]}
+2026-12-18T04:12:43.431Z cycle.checkpointed {"nextNodeIds":["report"]}
+2026-12-18T04:12:43.447Z report.written {"markdownPath":"reports/morning-report-2026-12-18-24.md","htmlPath":"reports/morning-report-2026-12-18-24.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 1 skipped."}
+2026-12-18T04:12:43.451Z cycle.checkpointed {"nextNodeIds":["output"]}
+2026-12-18T04:12:43.455Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T04:12:43.459Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T04:12:43.461Z cycle.finished {"status":"succeeded"}
+2026-12-18T04:12:43.462Z night.cycle {"tick":2,"status":"succeeded"}
+2026-12-18T04:32:44.503Z night.heartbeat {"tick":3,"uptimeMinutes":40,"cyclesCompleted":1}
+2026-12-18T04:32:44.541Z cycle.started {"issueCount":0}
+2026-12-18T04:32:44.653Z cycle.checkpointed {"nextNodeIds":["watch"]}
+2026-12-18T04:32:45.543Z watch.source {"source":"sonar","issueCount":1}
+2026-12-18T04:32:45.551Z cycle.checkpointed {"nextNodeIds":["triage"]}
+2026-12-18T04:32:45.558Z cycle.checkpointed {"nextNodeIds":["fix"]}
+2026-12-18T04:32:45.667Z fixer.refused {"issueKey":"AaKHRaEJEWRS2u7rFGWD","reason":"working tree is dirty"}
+2026-12-18T04:32:45.676Z cycle.checkpointed {"nextNodeIds":["verify"]}
+2026-12-18T04:32:45.682Z cycle.checkpointed {"nextNodeIds":["report"]}
+2026-12-18T04:32:45.690Z report.written {"markdownPath":"reports/morning-report-2026-12-18-25.md","htmlPath":"reports/morning-report-2026-12-18-25.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 1 skipped."}
+2026-12-18T04:32:45.693Z cycle.checkpointed {"nextNodeIds":["output"]}
+2026-12-18T04:32:45.701Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T04:32:45.704Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T04:32:45.705Z cycle.finished {"status":"succeeded"}
+2026-12-18T04:32:45.706Z night.cycle {"tick":3,"status":"succeeded"}
+2026-12-18T04:52:46.877Z night.heartbeat {"tick":4,"uptimeMinutes":60,"cyclesCompleted":2}
+2026-12-18T04:52:46.911Z cycle.started {"issueCount":0}
+2026-12-18T04:52:46.972Z cycle.checkpointed {"nextNodeIds":["watch"]}
+2026-12-18T04:52:47.480Z watch.source {"source":"sonar","issueCount":1}
+2026-12-18T04:52:47.486Z cycle.checkpointed {"nextNodeIds":["triage"]}
+2026-12-18T04:52:47.494Z cycle.checkpointed {"nextNodeIds":["fix"]}
+2026-12-18T04:52:47.594Z fixer.refused {"issueKey":"AaKHRaEJEWRS2u7rFGWD","reason":"working tree is dirty"}
+2026-12-18T04:52:47.599Z cycle.checkpointed {"nextNodeIds":["verify"]}
+2026-12-18T04:52:47.606Z cycle.checkpointed {"nextNodeIds":["report"]}
+2026-12-18T04:52:47.616Z report.written {"markdownPath":"reports/morning-report-2026-12-18-26.md","htmlPath":"reports/morning-report-2026-12-18-26.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 1 skipped."}
+2026-12-18T04:52:47.619Z cycle.checkpointed {"nextNodeIds":["output"]}
+2026-12-18T04:52:47.625Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T04:52:47.628Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T04:52:47.628Z cycle.finished {"status":"succeeded"}
+2026-12-18T04:52:47.629Z night.cycle {"tick":4,"status":"succeeded"}
+2026-12-18T05:12:48.647Z night.heartbeat {"tick":5,"uptimeMinutes":80,"cyclesCompleted":3}
+2026-12-18T05:12:48.668Z cycle.started {"issueCount":0}
+2026-12-18T05:12:48.730Z cycle.checkpointed {"nextNodeIds":["watch"]}
+2026-12-18T05:12:49.296Z watch.source {"source":"sonar","issueCount":1}
+2026-12-18T05:12:49.303Z cycle.checkpointed {"nextNodeIds":["triage"]}
+2026-12-18T05:12:49.309Z cycle.checkpointed {"nextNodeIds":["fix"]}
+2026-12-18T05:12:49.376Z fixer.refused {"issueKey":"AaKHRaEJEWRS2u7rFGWD","reason":"working tree is dirty"}
+2026-12-18T05:12:49.381Z cycle.checkpointed {"nextNodeIds":["verify"]}
+2026-12-18T05:12:49.389Z cycle.checkpointed {"nextNodeIds":["report"]}
+2026-12-18T05:12:49.403Z report.written {"markdownPath":"reports/morning-report-2026-12-18-27.md","htmlPath":"reports/morning-report-2026-12-18-27.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 1 skipped."}
+2026-12-18T05:12:49.406Z cycle.checkpointed {"nextNodeIds":["output"]}
+2026-12-18T05:12:49.411Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T05:12:49.414Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T05:12:49.415Z cycle.finished {"status":"succeeded"}
+2026-12-18T05:12:49.416Z night.cycle {"tick":5,"status":"succeeded"}
+2026-12-18T05:32:50.465Z night.heartbeat {"tick":6,"uptimeMinutes":100,"cyclesCompleted":4}
+2026-12-18T05:32:50.472Z cycle.started {"issueCount":0}
+2026-12-18T05:32:50.496Z cycle.checkpointed {"nextNodeIds":["watch"]}
+2026-12-18T05:32:51.611Z watch.source {"source":"sonar","issueCount":1}
+2026-12-18T05:32:51.614Z cycle.checkpointed {"nextNodeIds":["triage"]}
+2026-12-18T05:32:51.618Z cycle.checkpointed {"nextNodeIds":["fix"]}
+2026-12-18T05:32:51.654Z fixer.refused {"issueKey":"AaKHRaEJEWRS2u7rFGWD","reason":"working tree is dirty"}
+2026-12-18T05:32:51.661Z cycle.checkpointed {"nextNodeIds":["verify"]}
+2026-12-18T05:32:51.666Z cycle.checkpointed {"nextNodeIds":["report"]}
+2026-12-18T05:32:51.676Z report.written {"markdownPath":"reports/morning-report-2026-12-18-28.md","htmlPath":"reports/morning-report-2026-12-18-28.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 1 skipped."}
+2026-12-18T05:32:51.681Z cycle.checkpointed {"nextNodeIds":["output"]}
+2026-12-18T05:32:51.686Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T05:32:51.690Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T05:32:51.691Z cycle.finished {"status":"succeeded"}
+2026-12-18T05:32:51.692Z night.cycle {"tick":6,"status":"succeeded"}
+2026-12-18T05:52:52.681Z night.heartbeat {"tick":7,"uptimeMinutes":120,"cyclesCompleted":5}
+2026-12-18T05:52:52.688Z cycle.started {"issueCount":0}
+2026-12-18T05:52:52.704Z cycle.checkpointed {"nextNodeIds":["watch"]}
+2026-12-18T05:52:54.701Z watch.failed {"error":"Sonar request failed: network error (no HTTP status or response body)."}
+2026-12-18T05:52:54.779Z cycle.checkpointed {"nodeId":"watch","nextNodeIds":[]}
+2026-12-18T05:52:54.785Z cycle.finished {"status":"failed"}
+2026-12-18T05:52:54.786Z night.cycle_failed {"tick":7,"error":"workflow returned a non-succeeded status"}
+2026-12-18T06:12:55.787Z night.heartbeat {"tick":8,"uptimeMinutes":140,"cyclesCompleted":5}
+2026-12-18T06:12:55.812Z night.resumed {"checkpointFile":"runs/checkpoint.json","tick":8}
+2026-12-18T06:12:55.836Z cycle.resumed {}
+2026-12-18T06:12:57.585Z watch.source {"source":"sonar","issueCount":1}
+2026-12-18T06:12:57.597Z cycle.checkpointed {"nextNodeIds":["triage"]}
+2026-12-18T06:12:57.607Z cycle.checkpointed {"nextNodeIds":["fix"]}
+2026-12-18T06:12:57.723Z fixer.refused {"issueKey":"AaKHRaEJEWRS2u7rFGWD","reason":"working tree is dirty"}
+2026-12-18T06:12:57.728Z cycle.checkpointed {"nextNodeIds":["verify"]}
+2026-12-18T06:12:57.735Z cycle.checkpointed {"nextNodeIds":["report"]}
+2026-12-18T06:12:57.755Z report.written {"markdownPath":"reports/morning-report-2026-12-18-29.md","htmlPath":"reports/morning-report-2026-12-18-29.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 1 skipped."}
+2026-12-18T06:12:57.760Z cycle.checkpointed {"nextNodeIds":["output"]}
+2026-12-18T06:12:57.768Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T06:12:57.776Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T06:12:57.778Z cycle.finished {"status":"succeeded"}
+2026-12-18T06:12:57.779Z night.cycle {"tick":8,"status":"succeeded"}
+2026-12-18T06:32:58.865Z night.heartbeat {"tick":9,"uptimeMinutes":160,"cyclesCompleted":6}
+2026-12-18T06:32:58.886Z cycle.started {"issueCount":0}
+2026-12-18T06:32:58.992Z cycle.checkpointed {"nextNodeIds":["watch"]}
+2026-12-18T06:33:01.141Z watch.source {"source":"sonar","issueCount":1}
+2026-12-18T06:33:01.147Z cycle.checkpointed {"nextNodeIds":["triage"]}
+2026-12-18T06:33:01.154Z cycle.checkpointed {"nextNodeIds":["fix"]}
+2026-12-18T06:33:01.237Z fixer.refused {"issueKey":"AaKHRaEJEWRS2u7rFGWD","reason":"working tree is dirty"}
+2026-12-18T06:33:01.246Z cycle.checkpointed {"nextNodeIds":["verify"]}
+2026-12-18T06:33:01.253Z cycle.checkpointed {"nextNodeIds":["report"]}
+2026-12-18T06:33:01.272Z report.written {"markdownPath":"reports/morning-report-2026-12-18-30.md","htmlPath":"reports/morning-report-2026-12-18-30.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 1 skipped."}
+2026-12-18T06:33:01.281Z cycle.checkpointed {"nextNodeIds":["output"]}
+2026-12-18T06:33:01.285Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T06:33:01.288Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T06:33:01.291Z cycle.finished {"status":"succeeded"}
+2026-12-18T06:33:01.292Z night.cycle {"tick":9,"status":"succeeded"}
+2026-12-18T06:53:02.251Z night.heartbeat {"tick":10,"uptimeMinutes":180,"cyclesCompleted":7}
+2026-12-18T06:53:02.275Z cycle.started {"issueCount":0}
+2026-12-18T06:53:02.338Z cycle.checkpointed {"nextNodeIds":["watch"]}
+2026-12-18T06:53:03.667Z watch.source {"source":"sonar","issueCount":1}
+2026-12-18T06:53:03.674Z cycle.checkpointed {"nextNodeIds":["triage"]}
+2026-12-18T06:53:03.682Z cycle.checkpointed {"nextNodeIds":["fix"]}
+2026-12-18T06:53:03.749Z fixer.refused {"issueKey":"AaKHRaEJEWRS2u7rFGWD","reason":"working tree is dirty"}
+2026-12-18T06:53:03.755Z cycle.checkpointed {"nextNodeIds":["verify"]}
+2026-12-18T06:53:03.764Z cycle.checkpointed {"nextNodeIds":["report"]}
+2026-12-18T06:53:04.037Z report.written {"markdownPath":"reports/morning-report-2026-12-18-31.md","htmlPath":"reports/morning-report-2026-12-18-31.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 1 skipped."}
+2026-12-18T06:53:04.072Z cycle.checkpointed {"nextNodeIds":["output"]}
+2026-12-18T06:53:04.095Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T06:53:04.141Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T06:53:04.148Z cycle.finished {"status":"succeeded"}
+2026-12-18T06:53:04.149Z night.cycle {"tick":10,"status":"succeeded"}
+2026-12-18T07:13:05.412Z night.heartbeat {"tick":11,"uptimeMinutes":200,"cyclesCompleted":8}
+2026-12-18T07:13:05.442Z cycle.started {"issueCount":0}
+2026-12-18T07:13:05.520Z cycle.checkpointed {"nextNodeIds":["watch"]}
+2026-12-18T07:13:06.709Z watch.source {"source":"sonar","issueCount":1}
+2026-12-18T07:13:06.717Z cycle.checkpointed {"nextNodeIds":["triage"]}
+2026-12-18T07:13:06.725Z cycle.checkpointed {"nextNodeIds":["fix"]}
+2026-12-18T07:13:06.893Z fixer.refused {"issueKey":"AaKHRaEJEWRS2u7rFGWD","reason":"working tree is dirty"}
+2026-12-18T07:13:06.896Z cycle.checkpointed {"nextNodeIds":["verify"]}
+2026-12-18T07:13:06.935Z cycle.checkpointed {"nextNodeIds":["report"]}
+2026-12-18T07:13:06.953Z report.written {"markdownPath":"reports/morning-report-2026-12-18-32.md","htmlPath":"reports/morning-report-2026-12-18-32.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 1 skipped."}
+2026-12-18T07:13:06.970Z cycle.checkpointed {"nextNodeIds":["output"]}
+2026-12-18T07:13:06.975Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T07:13:06.980Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T07:13:06.981Z cycle.finished {"status":"succeeded"}
+2026-12-18T07:13:06.982Z night.cycle {"tick":11,"status":"succeeded"}
+2026-12-18T07:33:08.046Z night.heartbeat {"tick":12,"uptimeMinutes":220,"cyclesCompleted":9}
+2026-12-18T07:33:08.074Z cycle.started {"issueCount":0}
+2026-12-18T07:33:08.148Z cycle.checkpointed {"nextNodeIds":["watch"]}
+2026-12-18T07:33:09.033Z watch.source {"source":"sonar","issueCount":1}
+2026-12-18T07:33:09.041Z cycle.checkpointed {"nextNodeIds":["triage"]}
+2026-12-18T07:33:09.050Z cycle.checkpointed {"nextNodeIds":["fix"]}
+2026-12-18T07:33:09.160Z fixer.refused {"issueKey":"AaKHRaEJEWRS2u7rFGWD","reason":"working tree is dirty"}
+2026-12-18T07:33:09.166Z cycle.checkpointed {"nextNodeIds":["verify"]}
+2026-12-18T07:33:09.181Z cycle.checkpointed {"nextNodeIds":["report"]}
+2026-12-18T07:33:09.200Z report.written {"markdownPath":"reports/morning-report-2026-12-18-33.md","htmlPath":"reports/morning-report-2026-12-18-33.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 1 skipped."}
+2026-12-18T07:33:09.203Z cycle.checkpointed {"nextNodeIds":["output"]}
+2026-12-18T07:33:09.209Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T07:33:09.218Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T07:33:09.219Z cycle.finished {"status":"succeeded"}
+2026-12-18T07:33:09.220Z night.cycle {"tick":12,"status":"succeeded"}
+2026-12-18T07:53:10.352Z night.heartbeat {"tick":13,"uptimeMinutes":240,"cyclesCompleted":10}
+2026-12-18T07:53:10.398Z cycle.started {"issueCount":0}
+2026-12-18T07:53:10.538Z cycle.checkpointed {"nextNodeIds":["watch"]}
+2026-12-18T07:53:11.343Z watch.source {"source":"sonar","issueCount":1}
+2026-12-18T07:53:11.353Z cycle.checkpointed {"nextNodeIds":["triage"]}
+2026-12-18T07:53:11.372Z cycle.checkpointed {"nextNodeIds":["fix"]}
+2026-12-18T07:53:11.675Z fixer.refused {"issueKey":"AaKHRaEJEWRS2u7rFGWD","reason":"working tree is dirty"}
+2026-12-18T07:53:11.680Z cycle.checkpointed {"nextNodeIds":["verify"]}
+2026-12-18T07:53:11.687Z cycle.checkpointed {"nextNodeIds":["report"]}
+2026-12-18T07:53:11.716Z report.written {"markdownPath":"reports/morning-report-2026-12-18-34.md","htmlPath":"reports/morning-report-2026-12-18-34.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 1 skipped."}
+2026-12-18T07:53:11.721Z cycle.checkpointed {"nextNodeIds":["output"]}
+2026-12-18T07:53:11.726Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T07:53:11.731Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T07:53:11.733Z cycle.finished {"status":"succeeded"}
+2026-12-18T07:53:11.734Z night.cycle {"tick":13,"status":"succeeded"}
+2026-12-18T08:13:12.653Z night.heartbeat {"tick":14,"uptimeMinutes":260,"cyclesCompleted":11}
+2026-12-18T08:13:12.671Z cycle.started {"issueCount":0}
+2026-12-18T08:13:12.737Z cycle.checkpointed {"nextNodeIds":["watch"]}
+2026-12-18T08:13:13.223Z watch.source {"source":"sonar","issueCount":1}
+2026-12-18T08:13:13.234Z cycle.checkpointed {"nextNodeIds":["triage"]}
+2026-12-18T08:13:13.245Z cycle.checkpointed {"nextNodeIds":["fix"]}
+2026-12-18T08:13:13.404Z fixer.refused {"issueKey":"AaKHRaEJEWRS2u7rFGWD","reason":"working tree is dirty"}
+2026-12-18T08:13:13.411Z cycle.checkpointed {"nextNodeIds":["verify"]}
+2026-12-18T08:13:13.418Z cycle.checkpointed {"nextNodeIds":["report"]}
+2026-12-18T08:13:13.432Z report.written {"markdownPath":"reports/morning-report-2026-12-18-35.md","htmlPath":"reports/morning-report-2026-12-18-35.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 1 skipped."}
+2026-12-18T08:13:13.442Z cycle.checkpointed {"nextNodeIds":["output"]}
+2026-12-18T08:13:13.445Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T08:13:13.448Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T08:13:13.449Z cycle.finished {"status":"succeeded"}
+2026-12-18T08:13:13.450Z night.cycle {"tick":14,"status":"succeeded"}
+2026-12-18T08:33:14.413Z night.heartbeat {"tick":15,"uptimeMinutes":280,"cyclesCompleted":12}
+2026-12-18T08:33:14.428Z cycle.started {"issueCount":0}
+2026-12-18T08:33:14.492Z cycle.checkpointed {"nextNodeIds":["watch"]}
+2026-12-18T08:33:15.066Z watch.source {"source":"sonar","issueCount":1}
+2026-12-18T08:33:15.074Z cycle.checkpointed {"nextNodeIds":["triage"]}
+2026-12-18T08:33:15.082Z cycle.checkpointed {"nextNodeIds":["fix"]}
+2026-12-18T08:33:15.183Z fixer.refused {"issueKey":"AaKHRaEJEWRS2u7rFGWD","reason":"working tree is dirty"}
+2026-12-18T08:33:15.187Z cycle.checkpointed {"nextNodeIds":["verify"]}
+2026-12-18T08:33:15.199Z cycle.checkpointed {"nextNodeIds":["report"]}
+2026-12-18T08:33:15.211Z report.written {"markdownPath":"reports/morning-report-2026-12-18-36.md","htmlPath":"reports/morning-report-2026-12-18-36.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 1 skipped."}
+2026-12-18T08:33:15.216Z cycle.checkpointed {"nextNodeIds":["output"]}
+2026-12-18T08:33:15.220Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T08:33:15.224Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T08:33:15.225Z cycle.finished {"status":"succeeded"}
+2026-12-18T08:33:15.226Z night.cycle {"tick":15,"status":"succeeded"}
+2026-12-18T08:53:16.240Z night.heartbeat {"tick":16,"uptimeMinutes":300,"cyclesCompleted":13}
+2026-12-18T08:53:16.263Z cycle.started {"issueCount":0}
+2026-12-18T08:53:16.359Z cycle.checkpointed {"nextNodeIds":["watch"]}
+2026-12-18T08:53:17.315Z watch.source {"source":"sonar","issueCount":1}
+2026-12-18T08:53:17.327Z cycle.checkpointed {"nextNodeIds":["triage"]}
+2026-12-18T08:53:17.342Z cycle.checkpointed {"nextNodeIds":["fix"]}
+2026-12-18T08:53:17.495Z fixer.refused {"issueKey":"AaKHRaEJEWRS2u7rFGWD","reason":"working tree is dirty"}
+2026-12-18T08:53:17.499Z cycle.checkpointed {"nextNodeIds":["verify"]}
+2026-12-18T08:53:17.505Z cycle.checkpointed {"nextNodeIds":["report"]}
+2026-12-18T08:53:17.527Z report.written {"markdownPath":"reports/morning-report-2026-12-18-37.md","htmlPath":"reports/morning-report-2026-12-18-37.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 1 skipped."}
+2026-12-18T08:53:17.531Z cycle.checkpointed {"nextNodeIds":["output"]}
+2026-12-18T08:53:17.534Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T08:53:17.538Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T08:53:17.541Z cycle.finished {"status":"succeeded"}
+2026-12-18T08:53:17.542Z night.cycle {"tick":16,"status":"succeeded"}
+2026-12-18T09:13:18.447Z night.heartbeat {"tick":17,"uptimeMinutes":320,"cyclesCompleted":14}
+2026-12-18T09:13:18.460Z cycle.started {"issueCount":0}
+2026-12-18T09:13:18.522Z cycle.checkpointed {"nextNodeIds":["watch"]}
+2026-12-18T09:13:19.352Z watch.source {"source":"sonar","issueCount":1}
+2026-12-18T09:13:19.359Z cycle.checkpointed {"nextNodeIds":["triage"]}
+2026-12-18T09:13:19.365Z cycle.checkpointed {"nextNodeIds":["fix"]}
+2026-12-18T09:13:19.451Z fixer.refused {"issueKey":"AaKHRaEJEWRS2u7rFGWD","reason":"working tree is dirty"}
+2026-12-18T09:13:19.457Z cycle.checkpointed {"nextNodeIds":["verify"]}
+2026-12-18T09:13:19.466Z cycle.checkpointed {"nextNodeIds":["report"]}
+2026-12-18T09:13:19.476Z report.written {"markdownPath":"reports/morning-report-2026-12-18-38.md","htmlPath":"reports/morning-report-2026-12-18-38.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 1 skipped."}
+2026-12-18T09:13:19.481Z cycle.checkpointed {"nextNodeIds":["output"]}
+2026-12-18T09:13:19.484Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T09:13:19.487Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T09:13:19.488Z cycle.finished {"status":"succeeded"}
+2026-12-18T09:13:19.489Z night.cycle {"tick":17,"status":"succeeded"}
+2026-12-18T09:33:20.524Z night.heartbeat {"tick":18,"uptimeMinutes":340,"cyclesCompleted":15}
+2026-12-18T09:33:20.553Z cycle.started {"issueCount":0}
+2026-12-18T09:33:20.617Z cycle.checkpointed {"nextNodeIds":["watch"]}
+2026-12-18T09:33:21.204Z watch.source {"source":"sonar","issueCount":1}
+2026-12-18T09:33:21.209Z cycle.checkpointed {"nextNodeIds":["triage"]}
+2026-12-18T09:33:21.215Z cycle.checkpointed {"nextNodeIds":["fix"]}
+2026-12-18T09:33:21.311Z fixer.refused {"issueKey":"AaKHRaEJEWRS2u7rFGWD","reason":"working tree is dirty"}
+2026-12-18T09:33:21.315Z cycle.checkpointed {"nextNodeIds":["verify"]}
+2026-12-18T09:33:21.326Z cycle.checkpointed {"nextNodeIds":["report"]}
+2026-12-18T09:33:21.337Z report.written {"markdownPath":"reports/morning-report-2026-12-18-39.md","htmlPath":"reports/morning-report-2026-12-18-39.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 1 skipped."}
+2026-12-18T09:33:21.340Z cycle.checkpointed {"nextNodeIds":["output"]}
+2026-12-18T09:33:21.344Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T09:33:21.348Z cycle.checkpointed {"nextNodeIds":[]}
+2026-12-18T09:33:21.349Z cycle.finished {"status":"succeeded"}
+2026-12-18T09:33:21.350Z night.cycle {"tick":18,"status":"succeeded"}
+2026-12-18T09:52:40.264Z night.caps {"hours":6,"cycles":18}
+2026-12-18T09:52:40.369Z report.written {"markdownPath":"reports/morning-report-2026-12-18-40.md","htmlPath":"reports/morning-report-2026-12-18-40.html","summary":"0 fixed, 0 rejected, 0 need human review, 0 already open, 16 skipped."}
+2026-12-18T09:52:40.371Z night.finished {"cycles":18,"fixed":0,"rejected":0,"needsHuman":0,"reportPaths":["reports/morning-report-2026-12-18-40.md","reports/morning-report-2026-12-18-40.html"]}
