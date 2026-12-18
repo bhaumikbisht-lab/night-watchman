@@ -13,7 +13,7 @@ Small, recurring code-quality issues accumulate while teams are away. Unreviewed
 | Watcher | Reads unresolved SonarQube issues, quality gate, and measures | Uses the configured project; errors are logged without inventing findings |
 | Triager | Applies the deterministic TypeScript code-smell allowlist | Unknown rules go to a human; at most three fixes per cycle by default |
 | Fixer | Invokes Tirion headlessly on a deterministic fix branch | One attempt per issue per cycle; refuses a dirty tree; never targets `main` |
-| Verifier | Checks diff size, protected paths, typecheck, tests, and branch gate | PR only after proof and a passing gate; failure rolls back the fix branch |
+| Verifier | Checks diff size, protected paths, typecheck, tests, and the PR quality gate | Opens/reuses the PR after local proof; gate ERROR closes it and rolls back, PENDING stays open, and only OK passes |
 | Reporter | Renders deterministic Markdown and self-contained HTML | No model call; escapes values and never overwrites an existing report |
 
 ## Tools working together
@@ -21,14 +21,14 @@ Small, recurring code-quality issues accumulate while teams are away. Unreviewed
 - **Omega** (`@future-agi/omega-core` 1.5.0) orchestrates and checkpoints the workflow. Finished steps are not repeated on resume; an in-flight step may run again.
 - **Tirion** runs headlessly to write the smallest requested code change on a fix branch. It is not called from the report renderer.
 - **SonarQube Cloud** provides real issues and branch quality-gate status.
-- **GitHub CLI (`gh`)** checks for an existing PR and opens a PR after verification.
+- **GitHub CLI (`gh`)** checks for an existing PR and opens/reuses it after local verification, before polling the PR-context gate.
 - **A human** inspects the evidence and merges, if appropriate. No auto-merge and no agent push to `main`.
 
 ## Safety and honest limits
 
 - Only allowlisted code smells enter the default fix queue; there are at most three attempts per cycle unless the operator sets a lower cap.
 - The verifier blocks changes to `tests/`, `.github/`, `sonar-project.properties`, package configuration and changes beyond 120 lines or five files.
-- A Sonar gate that is pending does not count as a pass and does not open a PR. Cycle failures are logged; the overnight loop continues safely and resumes an unfinished checkpoint before starting a new cycle.
+- SonarQube Cloud Automatic Analysis checks `main` and pull requests, not arbitrary short-lived branches. After local proof, Night Watchman opens or reuses the PR and polls its PR-context gate. `OK` passes; `ERROR` closes the PR and rolls back the fix branch; `PENDING` leaves the PR open without claiming success. Cycle failures are logged; the overnight loop continues safely and resumes an unfinished checkpoint before starting a new cycle.
 - `LocalSandbox` is not, by itself, OS-level confinement. The project relies on branch discipline, narrow prompts, allowlisting, verifier checks, caps, and timeouts; it does not claim the sandbox is a security boundary.
 - Tirion uses the owner's model plan. Night Watchman caps attempts and time instead of dollars; model plan limits still apply.
 - No overnight run is guaranteed to finish within a window if an individual operation is still running. No automatic merge is attempted.

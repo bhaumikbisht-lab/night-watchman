@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { appendRunLog } from '../lib/run-log.js';
 import { sanitizeKey } from '../lib/safe-key.js';
-import { fetchGateStatus, SONAR_DEFAULTS, type SonarGateStatus, type SonarIssue } from '../lib/sonar.js';
+import { fetchGateStatusForPullRequest, SONAR_DEFAULTS, type SonarGateStatus, type SonarIssue } from '../lib/sonar.js';
 import {
   githubOperations,
   gitOperations,
@@ -42,7 +42,7 @@ export interface VerifierOptions {
   readonly git?: GitOperations;
   readonly gh?: GitHubOperations;
   readonly runCommand?: RunCommand;
-  readonly fetchGate?: (branch: string) => Promise<SonarGateStatus>;
+  readonly fetchGate?: (pullRequest: string) => Promise<SonarGateStatus>;
   readonly gatePollTimeoutMs?: number;
   readonly gatePollIntervalMs?: number;
 }
@@ -71,6 +71,35 @@ function issueFile(issue: SonarIssue): string {
 
 function formatDiffStat(stat: GitDiffStat): string {
   return `${stat.linesChanged} changed lines across ${stat.filesChanged} files`;
+}
+
+function pullRequestNumberFromUrl(url: string): number {
+  let segments: string[];
+  try {
+    segments = new URL(url).pathname.split('/').filter(Boolean);
+  } catch {
+    throw new Error('GitHub returned an invalid pull request URL.');
+  }
+  const pullIndex = segments.lastIndexOf('pull');
+  const numberText = segments[pullIndex + 1];
+  const number = Number(numberText);
+  if (pullIndex < 0 || !Number.isSafeInteger(number) || number <= 0) {
+    throw new Error('GitHub returned a pull request URL without a valid pull number.');
+  }
+  return number;
+}
+
+function renderPullRequestBody(issue: SonarIssue, checks: readonly VerificationCheck[], evidenceDir: string | undefined, gate: 'in progress' | 'PASS' | 'ERROR' | 'PENDING'): string {
+  const projectUrl = `https://sonarcloud.io/project/issues?id=${encodeURIComponent(SONAR_DEFAULTS.projectKey)}&issues=${encodeURIComponent(issue.key)}`;
+  const table = checks.map(check => `| ${check.name} | ${check.ok === null ? 'PENDING' : check.ok ? 'PASS' : 'FAIL'} | ${check.detail.replaceAll('|', '\\|')} |`).join('\n');
+  return [
+    `Issue: ${issue.key} (${issue.rule}, ${issue.severity})`,
+    `SonarQube: ${projectUrl}`,
+    `SonarQube PR quality gate: ${gate}${gate === 'in progress' ? ' — Automatic Analysis is checking this pull request.' : '.'}`,
+    '', '| Check | Result | Evidence |', '|---|---|---|', table, '',
+    `Evidence captured at ${evidenceDir ?? 'runs/evidence'}.`, '',
+    'Opened by Night Watchman. A human merges after review; nothing auto-merges.',
+  ].join('\n');
 }
 
 async function checkProtectedPackageScripts(root: string, git: GitOperations, files: readonly string[]): Promise<string[]> {
@@ -113,7 +142,7 @@ async function rollback(issue: SonarIssue, branch: string, pushed: boolean, opti
   });
 }
 
-async function pollGate(issue: SonarIssue, branch: string, options: VerifierOptions): Promise<{ status: 'OK' | 'ERROR' | 'PENDING'; detail: string }> {
+async function pollGate(issue: SonarIssue, branch: string, pullRequest: string, options: VerifierOptions): Promise<{ status: 'OK' | 'ERROR' | 'PENDING'; detail: string }> {
   const log = options.runLogFile ?? 'runs/latest.log';
   const timeout = options.gatePollTimeoutMs ?? GATE_POLL_TIMEOUT_MS;
   const interval = options.gatePollIntervalMs ?? GATE_POLL_INTERVAL_MS;
@@ -121,25 +150,25 @@ async function pollGate(issue: SonarIssue, branch: string, options: VerifierOpti
   let detail = 'analysis has not reported a terminal quality-gate status';
   do {
     try {
-      const gate = await (options.fetchGate ?? (name => fetchGateStatus(name)))(branch);
+      const gate = await (options.fetchGate ?? (number => fetchGateStatusForPullRequest(number)))(pullRequest);
       const status = gate.status.toUpperCase();
       if (status === 'OK') {
-        await appendRunLog(log, 'gate.ok', { issueKey: issue.key, branch, status });
+        await appendRunLog(log, 'gate.ok', { issueKey: issue.key, branch, pullRequest, status });
         return { status: 'OK', detail: 'SonarQube quality gate passed.' };
       }
       if (status === 'ERROR') {
-        await appendRunLog(log, 'gate.error', { issueKey: issue.key, branch, status });
+        await appendRunLog(log, 'gate.error', { issueKey: issue.key, branch, pullRequest, status });
         return { status: 'ERROR', detail: 'SonarQube quality gate failed.' };
       }
       detail = `SonarQube quality gate status is ${status || 'unknown'}.`;
     } catch {
       detail = 'SonarQube quality-gate status is temporarily unavailable.';
     }
-    await appendRunLog(log, 'gate.pending', { issueKey: issue.key, branch, detail });
+    await appendRunLog(log, 'gate.pending', { issueKey: issue.key, branch, pullRequest, detail });
     if (Date.now() >= deadline) break;
     await new Promise(resolve => setTimeout(resolve, Math.min(interval, Math.max(0, deadline - Date.now()))));
   } while (Date.now() <= deadline);
-  return { status: 'PENDING', detail: `${detail} Poll timeout elapsed; no pull request was opened.` };
+  return { status: 'PENDING', detail: `${detail} Poll timeout elapsed.` };
 }
 
 export async function publishFix(issue: SonarIssue, branch: string, checks: readonly VerificationCheck[], evidenceDir: string | undefined, options: VerifierOptions = {}): Promise<VerifyResult> {
@@ -148,6 +177,9 @@ export async function publishFix(issue: SonarIssue, branch: string, checks: read
   const gh = options.gh ?? githubOperations;
   const log = options.runLogFile ?? 'runs/latest.log';
   let pushed = false;
+  let prNumber: number | undefined;
+  let prUrl: string | undefined;
+  let prClosed = false;
   try {
     const file = issueFile(issue) || 'source';
     const title = `fix: ${issue.rule} in ${basename(file)} (Night Watchman, issue ${issue.key})`;
@@ -155,35 +187,55 @@ export async function publishFix(issue: SonarIssue, branch: string, checks: read
     await git.commit(root, title, changed);
     await git.pushBranch(root, branch);
     pushed = true;
+
+    const localChecks = checks.filter(check => check.name !== 'SonarQube quality gate');
+    const inProgressChecks: VerificationCheck[] = [
+      ...localChecks,
+      { name: 'SonarQube quality gate', ok: null, detail: 'Automatic Analysis is checking this pull request.' },
+    ];
+    const initialBody = renderPullRequestBody(issue, inProgressChecks, evidenceDir, 'in progress');
     const existing = await gh.existingPrForBranch(root, branch);
-    const gate = await pollGate(issue, branch, options);
-    const finalChecks = [...checks, { name: 'SonarQube quality gate', ok: gate.status === 'OK' ? true : gate.status === 'ERROR' ? false : null, detail: gate.detail }];
+    if (existing) {
+      prUrl = existing.url;
+      prNumber = pullRequestNumberFromUrl(prUrl);
+      await gh.editPr(root, prNumber, initialBody);
+    } else {
+      prUrl = await gh.createPr(root, branch, title, initialBody);
+      prNumber = pullRequestNumberFromUrl(prUrl);
+    }
+
+    const gate = await pollGate(issue, branch, String(prNumber), options);
+    const finalChecks: VerificationCheck[] = [
+      ...localChecks,
+      { name: 'SonarQube quality gate', ok: gate.status === 'OK' ? true : gate.status === 'ERROR' ? false : null, detail: gate.detail },
+    ];
+    const gateLabel = gate.status === 'OK' ? 'PASS' : gate.status;
+    await gh.editPr(root, prNumber, renderPullRequestBody(issue, finalChecks, evidenceDir, gateLabel));
+
     if (gate.status === 'ERROR') {
+      const reason = `SonarQube quality gate reported ERROR; PR #${prNumber} was closed and the fix branch rolled back. ${gate.detail}`;
+      await gh.closePr(root, prNumber, reason);
+      prClosed = true;
       await rollback(issue, branch, pushed, options, git, evidenceDir);
-      return { verdict: 'fail', checks: finalChecks, branch, ...(evidenceDir ? { evidenceDir } : {}), reason: gate.detail };
+      return { verdict: 'fail', checks: finalChecks, branch, prUrl, ...(evidenceDir ? { evidenceDir } : {}), reason };
     }
     if (gate.status === 'PENDING') {
-      return { verdict: 'pending', checks: finalChecks, branch, ...(evidenceDir ? { evidenceDir } : {}), reason: gate.detail };
+      const reason = `PR #${prNumber} is open and gate analysis has not reported yet. ${gate.detail}`;
+      await appendRunLog(log, 'verifier.pending', { issueKey: issue.key, branch, prUrl, pullRequest: prNumber });
+      return { verdict: 'pending', checks: finalChecks, branch, prUrl, ...(evidenceDir ? { evidenceDir } : {}), reason };
     }
-    const projectUrl = `https://sonarcloud.io/project/issues?id=${encodeURIComponent(SONAR_DEFAULTS.projectKey)}&issues=${encodeURIComponent(issue.key)}`;
-    const table = finalChecks.map(check => `| ${check.name} | ${check.ok === null ? 'PENDING' : check.ok ? 'PASS' : 'FAIL'} | ${check.detail.replaceAll('|', '\\|')} |`).join('\n');
-    const body = [
-      `Issue: ${issue.key} (${issue.rule}, ${issue.severity})`,
-      `SonarQube: ${projectUrl}`,
-      '',
-      '| Check | Result | Evidence |',
-      '|---|---|---|',
-      table,
-      '',
-      `Evidence captured at ${evidenceDir ?? 'runs/evidence'}.`,
-      '',
-      'Opened by Night Watchman. A human merges after review; nothing auto-merges.',
-    ].join('\n');
-    const prUrl = existing?.url ?? await gh.createPr(root, branch, title, body);
-    await appendRunLog(log, 'verifier.published', { issueKey: issue.key, branch, prUrl });
+    await appendRunLog(log, 'verifier.published', { issueKey: issue.key, branch, prUrl, pullRequest: prNumber });
     return { verdict: 'pass', checks: finalChecks, branch, prUrl, ...(evidenceDir ? { evidenceDir } : {}) };
   } catch (error) {
     if (pushed) {
+      if (prNumber !== undefined && !prClosed) {
+        try {
+          await gh.closePr(root, prNumber, 'Verification did not complete; this pull request was closed without a passing gate. Nothing was merged.');
+          prClosed = true;
+        } catch {
+          await appendRunLog(log, 'verifier.pr-close-failed', { issueKey: issue.key, branch, pullRequest: prNumber });
+        }
+      }
       try {
         await rollback(issue, branch, true, options, git, evidenceDir);
       } catch {

@@ -94,6 +94,8 @@ export interface PullRequest {
 export interface GitHubOperations {
   existingPrForBranch(root: string, branch: string): Promise<PullRequest | undefined>;
   createPr(root: string, branch: string, title: string, body: string): Promise<string>;
+  editPr(root: string, number: number, body: string): Promise<void>;
+  closePr(root: string, number: number, comment: string): Promise<void>;
 }
 
 export const gitOperations: GitOperations = {
@@ -194,6 +196,14 @@ export const githubOperations: GitHubOperations = {
     const result = await runExecFile('gh', ['pr', 'create', '--base', 'main', '--head', branch, '--title', title, '--body', body], { cwd: root });
     if (result.exitCode !== 0) throw new Error(`gh pr create failed (exit ${result.exitCode}).`);
     return result.stdout.trim();
+  },
+  async editPr(root, number, body) {
+    const result = await runExecFile('gh', ['pr', 'edit', String(number), '--body', body], { cwd: root });
+    if (result.exitCode !== 0) throw new Error(`gh pr edit failed (exit ${result.exitCode}).`);
+  },
+  async closePr(root, number, comment) {
+    const result = await runExecFile('gh', ['pr', 'close', String(number), '--comment', comment], { cwd: root });
+    if (result.exitCode !== 0) throw new Error(`gh pr close failed (exit ${result.exitCode}).`);
   },
 };
 

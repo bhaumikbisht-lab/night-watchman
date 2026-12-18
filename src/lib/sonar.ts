@@ -131,12 +131,8 @@ export async function fetchIssues(options: SonarOptions = {}): Promise<SonarIssu
   return issues.slice(0, ISSUE_LIMIT);
 }
 
-export async function fetchGateStatus(branch = 'main', options: SonarOptions = {}): Promise<SonarGateStatus> {
-  const resolved = resolvedOptions(options);
-  const response = objectValue(await requestJson(projectUrl('/api/qualitygates/project_status', options, {
-    projectKey: resolved.projectKey,
-    branch,
-  }), options));
+function mapGateStatus(value: unknown): SonarGateStatus {
+  const response = objectValue(value);
   const projectStatus = objectValue(response.projectStatus);
   const conditions = Array.isArray(projectStatus.conditions) ? projectStatus.conditions : [];
   return {
@@ -152,6 +148,24 @@ export async function fetchGateStatus(branch = 'main', options: SonarOptions = {
       };
     }),
   };
+}
+
+export async function fetchGateStatus(branch = 'main', options: SonarOptions = {}): Promise<SonarGateStatus> {
+  const resolved = resolvedOptions(options);
+  const response = await requestJson(projectUrl('/api/qualitygates/project_status', options, {
+    projectKey: resolved.projectKey,
+    branch,
+  }), options);
+  return mapGateStatus(response);
+}
+
+export async function fetchGateStatusForPullRequest(pullRequest: string, options: SonarOptions = {}): Promise<SonarGateStatus> {
+  const resolved = resolvedOptions(options);
+  const response = await requestJson(projectUrl('/api/qualitygates/project_status', options, {
+    projectKey: resolved.projectKey,
+    pullRequest,
+  }), options);
+  return mapGateStatus(response);
 }
 
 export async function fetchMeasures(branch = 'main', options: SonarOptions = {}): Promise<SonarMeasures> {

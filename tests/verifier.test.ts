@@ -58,31 +58,52 @@ function noPr(creates: { count: number }): GitHubOperations {
     async existingPrForBranch() { return undefined; },
     async createPr(_root, _branch, _title, body) {
       creates.count += 1;
+      assert.match(body, /SonarQube PR quality gate: in progress/);
       assert.match(body, /A human merges after review; nothing auto-merges\./);
-      return 'https://example.invalid/night-watchman/pr/2';
+      return 'https://example.invalid/night-watchman/pull/2';
     },
+    async editPr() {},
+    async closePr() {},
   };
 }
 
-test('passing checks commit, push the fix branch, pass Sonar, and create a human-review PR', async () => {
+test('PR is created before PR-gate polling and retained with a final PASS checks table', async () => {
   const { root, branch, evidenceDir } = await makeBranch();
   const creates = { count: 0 };
   const pushes = { count: 0 };
+  const events: string[] = [];
+  let finalBody = '';
   const git: GitOperations = { ...gitOperations, async pushBranch() { pushes.count += 1; } };
+  const gh: GitHubOperations = {
+    async existingPrForBranch() { return undefined; },
+    async createPr(_root, _branch, _title, body) {
+      events.push('create');
+      creates.count += 1;
+      assert.match(body, /quality gate: in progress/);
+      return 'https://example.invalid/night-watchman/pull/2';
+    },
+    async editPr(_root, number, body) {
+      events.push('edit');
+      assert.equal(number, 2);
+      finalBody = body;
+    },
+    async closePr() { assert.fail('passing gate must not close the PR'); },
+  };
   try {
     const result = await verifyFix(issue, { issueKey: issue.key, branch, status: 'fixed', evidenceDir }, {
-      repoRoot: root,
-      git,
-      gh: noPr(creates),
-      runCommand: successCommand(),
-      fetchGate: async () => ({ status: 'OK', conditions: [] }),
-      gatePollTimeoutMs: 0,
-      runLogFile: join(root, 'runs/latest.log'),
+      repoRoot: root, git, gh, runCommand: successCommand(),
+      fetchGate: async number => { events.push('gate'); assert.equal(number, '2'); return { status: 'OK', conditions: [] }; },
+      gatePollTimeoutMs: 0, runLogFile: join(root, 'runs/latest.log'),
     });
     assert.equal(result.verdict, 'pass');
-    assert.equal(result.prUrl, 'https://example.invalid/night-watchman/pr/2');
+    assert.equal(result.prUrl, 'https://example.invalid/night-watchman/pull/2');
     assert.equal(creates.count, 1);
     assert.equal(pushes.count, 1);
+    assert.ok(events.indexOf('create') < events.indexOf('gate'));
+    assert.ok(events.indexOf('gate') < events.lastIndexOf('edit'));
+    assert.match(finalBody, /SonarQube PR quality gate: PASS/);
+    assert.match(finalBody, /\| Check \| Result \| Evidence \|/);
+    assert.ok(finalBody.includes('\n| Diff cap | PASS |'));
     assert.equal(await gitOperations.currentBranch(root), branch);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -159,10 +180,12 @@ test('failing npm test is recorded and blocks publication', async () => {
   }
 });
 
-test('Sonar gate error after push requests remote and local rollback', async () => {
+test('PR gate ERROR closes the created PR and rolls back local and remote fix branch', async () => {
   const { root, branch, evidenceDir } = await makeBranch();
   const creates = { count: 0 };
   const deletedRemote = { value: false };
+  const closed = { value: false };
+  const events: string[] = [];
   const git: GitOperations = {
     ...gitOperations,
     async pushBranch() {},
@@ -172,17 +195,67 @@ test('Sonar gate error after push requests remote and local rollback', async () 
     },
   };
   try {
+    const gh: GitHubOperations = {
+      async existingPrForBranch() { events.push('existing'); return undefined; },
+      async createPr(_root, _branch, _title, body) {
+        events.push('create');
+        creates.count += 1;
+        assert.match(body, /quality gate: in progress/);
+        return 'https://example.invalid/night-watchman/pull/2';
+      },
+      async editPr(_root, number, body) { events.push('edit'); assert.equal(number, 2); assert.match(body, /quality gate: ERROR/); },
+      async closePr(_root, number, comment) { events.push('close'); assert.equal(number, 2); assert.match(comment, /reported ERROR/); closed.value = true; },
+    };
     const result = await verifyFix(issue, { issueKey: issue.key, branch, status: 'fixed', evidenceDir }, {
-      repoRoot: root, git, gh: noPr(creates), runCommand: successCommand(),
-      fetchGate: async () => ({ status: 'ERROR', conditions: [] }), gatePollTimeoutMs: 0,
+      repoRoot: root, git, gh, runCommand: successCommand(),
+      fetchGate: async number => { events.push('gate'); assert.equal(number, '2'); return { status: 'ERROR', conditions: [] }; }, gatePollTimeoutMs: 0,
       runLogFile: join(root, 'runs/latest.log'),
     });
     assert.equal(result.verdict, 'fail');
+    assert.equal(result.prUrl, 'https://example.invalid/night-watchman/pull/2');
+    assert.match(result.reason ?? '', /PR #2 was closed/);
+    assert.equal(closed.value, true);
+    assert.ok(events.indexOf('create') < events.indexOf('gate'));
+    assert.ok(events.indexOf('gate') < events.indexOf('close'));
     assert.equal(deletedRemote.value, true);
-    assert.equal(creates.count, 0);
+    assert.equal(creates.count, 1);
     assert.equal(await gitOperations.currentBranch(root), 'main');
     assert.equal(await gitOperations.branchExists(root, branch), false);
     assert.equal(await gitOperations.isCleanTree(root), true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('PR gate timeout keeps the PR open and returns a pending verdict', async () => {
+  const { root, branch, evidenceDir } = await makeBranch();
+  const events: string[] = [];
+  let bodyAfterGate = '';
+  let closed = false;
+  const gh: GitHubOperations = {
+    async existingPrForBranch() {
+      events.push('existing');
+      return { number: 2, url: 'https://example.invalid/night-watchman/pull/2', state: 'OPEN' };
+    },
+    async createPr() { assert.fail('must reuse existing PR'); },
+    async editPr(_root, number, body) { assert.equal(number, 2); events.push('edit'); bodyAfterGate = body; },
+    async closePr() { closed = true; },
+  };
+  const git: GitOperations = { ...gitOperations, async pushBranch() {} };
+  try {
+    const result = await verifyFix(issue, { issueKey: issue.key, branch, status: 'fixed', evidenceDir }, {
+      repoRoot: root, git, gh, runCommand: successCommand(),
+      fetchGate: async number => { events.push('gate'); assert.equal(number, '2'); return { status: 'PENDING', conditions: [] }; },
+      gatePollTimeoutMs: 0, runLogFile: join(root, 'runs/latest.log'),
+    });
+    assert.equal(result.verdict, 'pending');
+    assert.equal(result.prUrl, 'https://example.invalid/night-watchman/pull/2');
+    assert.match(result.reason ?? '', /PR #2 is open and gate analysis has not reported yet/);
+    assert.match(bodyAfterGate, /SonarQube PR quality gate: PENDING/);
+    assert.ok(events.indexOf('edit') < events.indexOf('gate'));
+    assert.ok(events.lastIndexOf('gate') < events.lastIndexOf('edit'));
+    assert.equal(closed, false);
+    assert.equal(await gitOperations.branchExists(root, branch), true);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

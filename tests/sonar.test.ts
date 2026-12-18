@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { fetchGateStatus, fetchIssues, fetchMeasures, type SonarOptions } from '../src/lib/sonar.js';
+import { fetchGateStatus, fetchGateStatusForPullRequest, fetchIssues, fetchMeasures, type SonarOptions } from '../src/lib/sonar.js';
 import { watchDisplayFromCycleResult } from '../src/cli/watch-output.js';
 
 const fixture = JSON.parse(await readFile(new URL('./fixtures/sonar-issues.json', import.meta.url), 'utf8')) as {
@@ -58,6 +58,7 @@ test('Sonar client maps issues and reads gate and measure summaries from local A
     const issues = await fetchIssues(options);
     const gate = await fetchGateStatus('main', options);
     const measures = await fetchMeasures('main', options);
+    const pullRequestGate = await fetchGateStatusForPullRequest('42', options);
     assert.equal(issues.length, 5);
     assert.equal(issues[0].key, 'FIXTURE-TYPESCRIPT-S1481');
     assert.equal(issues[0].message.length, 200);
@@ -65,6 +66,7 @@ test('Sonar client maps issues and reads gate and measure summaries from local A
     assert.equal(gate.status, 'OK');
     assert.equal(gate.conditions[0].metricKey, 'bugs');
     assert.deepEqual(measures, { ncloc: '42', alert_status: 'OK' });
+    assert.equal(pullRequestGate.status, 'OK');
     const display = watchDisplayFromCycleResult({ output: { content: { summary: { gateStatus: gate.status, measures } } } });
     assert.equal(display.gateStatus, 'OK');
     assert.deepEqual(display.measures, { ncloc: '42', alert_status: 'OK' });
@@ -74,6 +76,8 @@ test('Sonar client maps issues and reads gate and measure summaries from local A
     assert.match(observed[0], /organization=fixture-org/);
     assert.match(observed[1], /branch=main/);
     assert.match(observed[2], /metricKeys=ncloc%2Cbugs%2Cvulnerabilities%2Ccode_smells%2Calert_status/);
+    assert.match(observed[3], /pullRequest=42/);
+    assert.doesNotMatch(observed[3], /branch=/);
   } finally {
     await stub.close();
   }

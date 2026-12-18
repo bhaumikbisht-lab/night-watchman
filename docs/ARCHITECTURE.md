@@ -4,7 +4,7 @@
 - **Watcher:** Listens for repo/SonarQube events → notifies Triager.
 - **Triager:** Evaluates/filters issues for safe fix candidates → hands to Fixer.
 - **Fixer:** Writes candidate/branch, submits to Verifier.
-- **Verifier:** Runs tests, SonarQube quality gate, and spends budget.
+- **Verifier:** Runs local proof, opens/reuses a PR, then checks the SonarQube PR quality gate; gate errors close and roll back, pending analysis remains pending.
 - **Reporter:** Compiles evidence, pushes morning report, rollback links.
 
 ## Watcher and Triager
@@ -14,7 +14,7 @@
 ## Fixer and Verifier
 - The Fixer uses `CommandSubagentRunner` to invoke Tirion headlessly with the prompt on stdin, `result-json` output, and `fail-on-ask`. It refuses a dirty tree, derives a stable `night-watchman/fix-…` branch, and checks for an existing PR before invoking Tirion.
 - An in-flight step may repeat after resume, so branch names and the existing-PR check are idempotency guards. Tirion runs once per issue per cycle; the workflow cap is three fixes.
-- The Verifier checks at most 120 changed lines and five files; tests, `.github/`, SonarQube configuration, and package configuration are protected. It runs typecheck and tests, pushes only the fix branch, polls the branch gate for up to five minutes, and creates a PR only on `OK`. Failures return to `main` and delete the local branch (and remote branch if pushed); a pending gate stays pending without a PR.
+- The Verifier checks at most 120 changed lines and five files; tests, `.github/`, SonarQube configuration, and package configuration are protected. It runs typecheck and tests, pushes only the fix branch, then opens or reuses the PR before polling the PR-context quality gate for up to five minutes. SonarQube Cloud Automatic Analysis evaluates `main` and pull requests, not arbitrary short-lived branches, so branch-context polling would never reliably report for these fixes. Gate `OK` passes and updates the PR checks table; `ERROR` closes the PR and deletes the local/remote fix branch; `PENDING` keeps the PR open with an explicit pending result. Nothing auto-merges.
 - `LocalSandbox` is not OS confinement by itself. The practical guardrails are branch-only changes, allowlisting, verification, diff/file caps, timeout, and fail-on-ask; the sandbox's confinement report must not be described as a hard isolation boundary.
 
 ## Checkpoints/Resume

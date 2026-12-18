@@ -56,6 +56,8 @@ test('fixer uses a deterministic branch, records evidence, and skips Tirion when
       return prChecks === 1 ? undefined : { number: 7, url: 'https://example.invalid/pr/7', state: 'OPEN' };
     },
     async createPr() { throw new Error('unexpected PR creation from fixer'); },
+    async editPr() {},
+    async closePr() {},
   };
   try {
     const branch = branchNameFor(issue);
@@ -86,6 +88,8 @@ test('Fixer passes NIGHT_WATCHMAN_TIRION_MODEL to the Tirion build-base-model fl
   const gh: GitHubOperations = {
     async existingPrForBranch() { return undefined; },
     async createPr() { throw new Error('unexpected PR creation from fixer'); },
+    async editPr() {},
+    async closePr() {},
   };
   try {
     const result = await fixIssue(issue, {
@@ -108,6 +112,8 @@ test('fixer records failed Tirion result without hiding its evidence', async () 
   const gh: GitHubOperations = {
     async existingPrForBranch() { return undefined; },
     async createPr() { throw new Error('fixer must not create a PR'); },
+    async editPr() {},
+    async closePr() {},
   };
   try {
     const result = await fixIssue(issue, {
