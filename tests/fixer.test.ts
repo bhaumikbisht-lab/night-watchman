@@ -30,7 +30,7 @@ async function makeRepo(): Promise<string> {
   await execFileAsync('git', ['init', '--initial-branch=main'], { cwd: root });
   await execFileAsync('git', ['config', 'user.name', 'Night Watchman Test'], { cwd: root });
   await execFileAsync('git', ['config', 'user.email', 'night-watchman-test@example.invalid'], { cwd: root });
-  await writeFile(join(root, '.gitignore'), 'runs/evidence/\nruns/*.log\ncounter.txt\n');
+  await writeFile(join(root, '.gitignore'), 'runs/evidence/\nruns/*.log\nruns/archive/\nreports/*.html\ncounter.txt\n');
   await mkdir(join(root, 'src'), { recursive: true });
   await writeFile(join(root, 'src/sample.ts'), 'export const sample = 1;\n');
   await execFileAsync('git', ['add', '.'], { cwd: root });
@@ -76,6 +76,56 @@ test('fixer uses a deterministic branch, records evidence, and skips Tirion when
     assert.equal(second.status, 'already-open');
     assert.equal(second.prUrl, 'https://example.invalid/pr/7');
     assert.equal((await readFile(join(root, 'counter.txt'), 'utf8')).trim().split('\n').length, 1);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('Fixer ignores untracked report and run artifacts', async () => {
+  const root = await makeRepo();
+  const reportFile = join(root, 'reports', 'agent-output.tmp');
+  const stateFile = join(root, 'runs', 'night-state.json');
+  const gh: GitHubOperations = {
+    async existingPrForBranch() { return undefined; },
+    async createPr() { throw new Error('fixer must not create a PR'); },
+    async editPr() {},
+    async closePr() {},
+  };
+  try {
+    await mkdir(join(root, 'reports'), { recursive: true });
+    await mkdir(join(root, 'runs'), { recursive: true });
+    await writeFile(reportFile, 'generated report output\\n');
+    await writeFile(stateFile, '{"cycles":1}\\n');
+    assert.equal(await gitOperations.isCleanTree(root), true);
+    const result = await fixIssue(issue, {
+      repoRoot: root, gh, tirionCommand: process.execPath, tirionArgs: [STUB], tirionEnv: stubEnv(root),
+    });
+    assert.equal(result.status, 'fixed');
+    assert.equal(await readFile(reportFile, 'utf8'), 'generated report output\\n');
+    assert.equal(await readFile(stateFile, 'utf8'), '{"cycles":1}\\n');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('Fixer still refuses a modified tracked file', async () => {
+  const root = await makeRepo();
+  const trackedFile = join(root, 'src/sample.ts');
+  const changedContent = 'export const sample = 2;\\n';
+  const gh: GitHubOperations = {
+    async existingPrForBranch() { return undefined; },
+    async createPr() { throw new Error('fixer must not create a PR'); },
+    async editPr() {},
+    async closePr() {},
+  };
+  try {
+    await writeFile(trackedFile, changedContent);
+    const result = await fixIssue(issue, {
+      repoRoot: root, gh, tirionCommand: process.execPath, tirionArgs: [STUB], tirionEnv: stubEnv(root),
+    });
+    assert.equal(result.status, 'skipped');
+    assert.equal(result.reason, 'working tree is dirty');
+    assert.equal(await readFile(trackedFile, 'utf8'), changedContent);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

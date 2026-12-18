@@ -104,7 +104,14 @@ export const gitOperations: GitOperations = {
     return git(root, ['branch', '--show-current']);
   },
   async isCleanTree(root) {
-    return (await git(root, ['status', '--porcelain', '--untracked-files=all'])) === '';
+    const result = await runExecFile('git', ['status', '--porcelain', '--untracked-files=all', '-z'], { cwd: root });
+    if (result.exitCode !== 0) throw new Error(`git status failed (exit ${result.exitCode}).`);
+    const entries = result.stdout.split('\0').filter(Boolean);
+    return entries.every(entry => {
+      const status = entry.slice(0, 2);
+      const path = entry.slice(3);
+      return status === '??' && (path.startsWith('runs/') || path.startsWith('reports/'));
+    });
   },
   async branchExists(root, branch) {
     const result = await runExecFile('git', ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], { cwd: root });

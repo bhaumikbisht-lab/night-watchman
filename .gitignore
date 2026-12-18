@@ -74,7 +74,9 @@ dist/
 .omega/
 runs/*.log
 runs/evidence/
+runs/archive/
 reports/*.md
+reports/*.html
 !runs/.gitkeep
 !reports/.gitkeep
 
